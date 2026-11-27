@@ -30,8 +30,8 @@
 
 | 层 | 资源 | 说明 |
 |---|---|---|
-| 背景 | `drawable/ic_launcher_background.xml` | 纯色满幅 |
-| 前景 | `drawable/ic_launcher_foreground.xml` | 白色 HONOR 标识，108dp 画布内 48dp 居中 |
+| 背景 | `drawable/ic_launcher_background.xml` | 纯白满幅 |
+| 前景 | `drawable/ic_launcher_foreground.xml` | 黑色 HONOR 标识，108dp 画布内 48dp 居中 |
 | 单色 | `drawable/ic_launcher_monochrome.xml` | 独立纯黑剪影，供 Android 13+ **主题图标**按壁纸/主题重新着色 |
 
 - 标识取自 HONOR 官方标识，由本地脚本生成（素材与生成脚本保存在 `tmp/brand/`，**不入库**，避免将他人注册商标素材随仓库分发）：解析 SVG path 后**预乘坐标**写死 `pathData`，不依赖 `<group>` 变换。

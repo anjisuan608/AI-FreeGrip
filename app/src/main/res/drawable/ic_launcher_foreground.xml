@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 启动器自适应图标前景层：HONOR 标识（白色剪影），108dp 画布内 48dp 居中。48dp 而非 60dp：圆形 mask 半径 36dp，对角角点须落在半径内。 -->
+<!-- 启动器自适应图标前景层：HONOR 标识（黑色剪影），108dp 画布内 48dp 居中。48dp 而非 60dp：圆形 mask 半径 36dp，对角角点须落在半径内。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFFFF"
+        android:fillColor="#FF000000"
         android:pathData="M69.8461,35.9816L61.1503,41.004C55.5162,37.8968 48.2889,38.7336 43.5106,43.5128C38.7324,48.292 37.8974,55.5208 41.0024,61.156L35.981,69.8535C27.6707,60.428 28.021,46.0392 37.0288,37.0296C46.035,28.0216 60.4208,27.6696 69.8461,35.9816Z" />
     <path
-        android:fillColor="#FFFFFFFF"
+        android:fillColor="#FF000000"
         android:pathData="M72.0102,38.1465C80.3206,47.5721 79.9702,61.9608 70.9624,70.9704C61.9562,79.9784 47.5704,80.3304 38.1451,72.0184L46.8409,66.996C52.475,70.1032 59.7023,69.2664 64.4806,64.4872C69.2587,59.708 70.0938,52.4793 66.9888,46.8441L72.0102,38.1465Z" />
 </vector>

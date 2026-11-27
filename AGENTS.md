@@ -200,8 +200,8 @@ tab 切换带方向感知滑动动画（`AnimatedContent`：前进自右滑入�
 
 | 资源 | 用途 | viewport | 颜色 | 规格 |
 |---|---|---|---|---|
-| `drawable/ic_launcher_background.xml` | 自适应背景 | 108 | `#3DDC84` 纯色满幅 | — |
-| `drawable/ic_launcher_foreground.xml` | 自适应前景 | 108 | `#FFFFFFFF` | 标识 48dp 居中 |
+| `drawable/ic_launcher_background.xml` | 自适应背景 | 108 | `#FFFFFFFF` 纯白满幅 | — |
+| `drawable/ic_launcher_foreground.xml` | 自适应前景 | 108 | `#FF000000` | 标识 48dp 居中 |
 | `drawable/ic_launcher_monochrome.xml` | 主题图标层（API 33+） | 108 | `#FF000000` | 与前景**分文件**，纯黑扁平剪影 |
 | `drawable/ic_notification.xml` | 通知 / 实况通知 smallIcon | 24 | `#FFFFFFFF` | 标识 22dp 居中 |
 | `drawable/ic_live_tracker.xml` | 实况 tracker icon（预留） | 48 | `#FF000000` | 标识 44dp 居中 |
