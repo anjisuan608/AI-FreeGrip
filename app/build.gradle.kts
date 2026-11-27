@@ -13,8 +13,8 @@ android {
         applicationId = "org.anjisuan608.hihonor.ai_freegrip"
         minSdk = 34
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 110
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
