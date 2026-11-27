@@ -116,4 +116,7 @@
     <string name="value_not_involved">不涉及</string>
     <string name="compliance_sdk_version">当前 SDK 版本：com.hihonor.mcs:smartgripkit 1.0.0.300</string>
     <string name="compliance_note">说明：本演示程序仅在本地把握姿映射为布局变化，不收集、不上传任何个人信息，也未实现自启动/关联启动。</string>
+    <!-- 商标与免责声明：本程序为第三方演示程序，HONOR 标识仅作演示用途 -->
+    <string name="about_section_trademark">商标与免责声明</string>
+    <string name="about_trademark_notice">本应用为第三方开发者开发的演示程序，非荣耀官方应用。HONOR 标识及相关商标归荣耀终端股份有限公司所有，此处仅用于演示 AI 随心握能力，不表示任何官方授权、合作或背书。相关产品与服务以荣耀官方渠道为准。</string>
 </resources>

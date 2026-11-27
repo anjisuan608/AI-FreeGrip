@@ -56,8 +56,9 @@ private val disclosureFields = listOf(
 /**
  * 关于页：
  * 1. 合规披露——原 [ComplianceScreen] 的全部内容（AGENTS.md 第 3 节要求的 7 字段）；
- * 2. SDK 相关链接——跳转 HONOR 开发者文档；
- * 3. 开源信息——作者 anjisuan608、MIT 许可证、GitHub 仓库。
+ * 2. 商标与免责声明——应用图标使用 HONOR 标识，须明示「非荣耀官方应用」；
+ * 3. SDK 相关链接——跳转 HONOR 开发者文档；
+ * 4. 开源信息——作者 anjisuan608、MIT 许可证、GitHub 仓库。
  *
  * 顶栏与底部导航由 MainActivity 的外层 Scaffold 统一提供。
  */
@@ -106,6 +107,21 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+
+        // ---- 商标与免责声明 ----
+        // 应用图标使用了 HONOR 标识，属第三方演示程序，必须在应用内明示非官方身份。
+        item {
+            SectionTitle(stringResource(R.string.about_section_trademark))
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), border = oledModuleBorder()) {
+                Text(
+                    text = stringResource(R.string.about_trademark_notice),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(14.dp),
+                )
             }
         }
 

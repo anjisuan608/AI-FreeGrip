@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动器主题图标层（Android 13+ monochrome）：HONOR 标识纯黑扁平剪影，系统只取 alpha 通道并按壁纸/主题重新着色。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M69.8461,35.9816L61.1503,41.004C55.5162,37.8968 48.2889,38.7336 43.5106,43.5128C38.7324,48.292 37.8974,55.5208 41.0024,61.156L35.981,69.8535C27.6707,60.428 28.021,46.0392 37.0288,37.0296C46.035,28.0216 60.4208,27.6696 69.8461,35.9816Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M72.0102,38.1465C80.3206,47.5721 79.9702,61.9608 70.9624,70.9704C61.9562,79.9784 47.5704,80.3304 38.1451,72.0184L46.8409,66.996C52.475,70.1032 59.7023,69.2664 64.4806,64.4872C69.2587,59.708 70.0938,52.4793 66.9888,46.8441L72.0102,38.1465Z" />
+</vector>

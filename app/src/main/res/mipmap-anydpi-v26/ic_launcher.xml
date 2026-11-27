@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  启动器自适应图标（官方写法：res/mipmap-anydpi-v26/）。
+  三层职责：
+  - background：纯色满幅；
+  - foreground：白色 HONOR 标识，108dp 画布内 48dp 居中；
+  - monochrome：独立的纯黑扁平剪影层，供 Android 13+ 主题图标按壁纸/主题重新着色。
+  monochrome 必须与 foreground 分文件：主题化只取 alpha 通道并整体替换颜色，
+  前景若含渐变/描边，着色后会糊成色块。
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>

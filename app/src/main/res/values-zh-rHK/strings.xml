@@ -115,4 +115,7 @@
     <string name="value_not_involved">不涉及</string>
     <string name="compliance_sdk_version">目前 SDK 版本：com.hihonor.mcs:smartgripkit 1.0.0.300</string>
     <string name="compliance_note">說明：本示範程式僅在本地把握姿映射為佈局變化，不收集、不上傳任何個人資訊，也未實作自動啟動/關聯啟動。</string>
+    <!-- 商標與免責聲明：本程式為第三方示範程式，HONOR 標識僅作示範用途 -->
+    <string name="about_section_trademark">商標與免責聲明</string>
+    <string name="about_trademark_notice">本應用程式為第三方開發者開發的示範程式，非榮耀官方應用程式。HONOR 標識及相關商標歸榮耀終端股份有限公司所有，此處僅用於示範 AI 隨心握能力，不表示任何官方授權、合作或背書。相關產品與服務以榮耀官方渠道為準。</string>
 </resources>

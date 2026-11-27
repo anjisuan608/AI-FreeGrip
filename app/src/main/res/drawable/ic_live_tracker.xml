@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 实况通知进度跟踪图标（ProgressStyle.setProgressTrackerIcon）预留：48dp 网格内 44dp 居中，系统不着色，可后续改为品牌色。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M38.5256,7.4831L30.5544,12.087C25.3899,9.2387 18.7648,10.0058 14.3847,14.3867C10.0047,18.7677 9.2393,25.3941 12.0855,30.5597L7.4826,38.5324C-0.1352,29.8923 0.1859,16.7026 8.443,8.4438C16.6987,0.1865 29.8857,-0.1362 38.5256,7.4831Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M40.5093,9.4676C48.1272,18.1078 47.806,31.2974 39.5489,39.5562C31.2932,47.8135 18.1062,48.1362 9.4663,40.5169L17.4375,35.913C22.6021,38.7613 29.2271,37.9942 33.6072,33.6133C37.9872,29.2323 38.7527,22.606 35.9064,17.4404L40.5093,9.4676Z" />
+</vector>

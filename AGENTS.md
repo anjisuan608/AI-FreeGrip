@@ -115,7 +115,10 @@ SDK 源码（AAR 内 sources jar）实测行为，影响测试预期：
 3. **不自启动/关联启动**：非服务所必需不得自启动或关联启动；本演示程序不得实现任何自启动逻辑。
 4. **不新增权限**：SDK「所需权限：不涉及」。除非官方文档更新，**不要**在 `AndroidManifest.xml` 增加任何 `<uses-permission>`；状态 3 提到的「设备动作与方向」是系统侧权限管理入口，非 manifest 声明项。
 5. **使用最新版 SDK**：版本升级时及时更新（当前 1.0.0.300）。
-6. 合规接口配置说明一节官方标注「**不涉及**”，无需额外配置。
+6. **HONOR 品牌标识**：应用图标使用 HONOR 官方标识（由 `tools/brand/hn-lg.svg` 派生），属第三方演示程序使用他人注册商标——
+   **必须在「关于」页与 README 明示「非荣耀官方应用、标识仅作演示用途、不表示任何官方授权或背书」**（文案 key：`about_section_trademark` / `about_trademark_notice`，6 份 strings 同步）。
+   改动图标资源或该声明措辞时，两边必须一起改，否则出现「图变了、声明没变」的失配。
+7. 合规接口配置说明一节官方标注「**不涉及**”，无需额外配置。
 
 ---
 
@@ -170,6 +173,30 @@ tab 切换带方向感知滑动动画（`AnimatedContent`：前进自右滑入�
 - **多语言资源**：6 份 `strings.xml`（`values/` 默认 zh-CN、`values-zh/`、`values-zh-rCN/`、`values-en/`、
   `values-zh-rTW/`、`values-zh-rHK/`），**key 必须全量对齐**（lint MissingTranslation）。
   应用名/标题：zh-CN 为「适人握持」，en 为「AI FreeGrip」，zh-TW/HK 为「AI 隨心握」。
+
+### 图标资源规范（启动器图标 + 实况通知素材）
+
+素材：`tools/brand/hn-lg.svg`（HONOR 标识，42×42，两条纯黑 path，无渐变/描边 → 天然适配 monochrome 层）。
+生成器：`tools/brand/gen_icons.py`（纯 stdlib，解析 SVG path → **预乘坐标**后写死 pathData，规避 VectorDrawable `<group>` 变换顺序偏差；自动向上定位仓库根，可在任意目录运行）。
+
+| 资源 | 用途 | viewport | 颜色 | 规格 |
+|---|---|---|---|---|
+| `drawable/ic_launcher_background.xml` | 自适应背景 | 108 | `#3DDC84` 纯色满幅 | — |
+| `drawable/ic_launcher_foreground.xml` | 自适应前景 | 108 | `#FFFFFFFF` | 标识 48dp 居中 |
+| `drawable/ic_launcher_monochrome.xml` | 主题图标层（API 33+） | 108 | `#FF000000` | 与前景**分文件**，纯黑扁平剪影 |
+| `drawable/ic_notification.xml` | 通知 / 实况通知 smallIcon | 24 | `#FFFFFFFF` | 标识 22dp 居中 |
+| `drawable/ic_live_tracker.xml` | 实况 tracker icon（预留） | 48 | `#FF000000` | 标识 44dp 居中 |
+| `mipmap-anydpi-v26/ic_launcher{,_round}.xml` | 自适应图标 | — | — | 三层引用上面三个 drawable |
+
+硬约束（改动前先读）：
+
+- **标识 48dp 不是随手定的**：mask 只保留中心 72dp 区域（半径 36dp），标识是满幅对角构图，
+  bbox 角点距中心 `48/2·√2 = 33.9dp < 36dp`；放大到 60dp 变 42.4dp → **圆形 mask 切角**。
+- **monochrome 必须与 foreground 分文件**：主题化只取 alpha 通道并整体替换颜色，前景若含渐变/描边会糊成色块。
+- **通知 smallIcon 必须纯白 alpha 蒙版**：系统按状态栏色着色，带色会被忽略。
+- `minSdk 34` ⇒ 全部设备 ≥26，adaptive icon 恒生效，**不再需要 legacy `mipmap-*/ic_launcher*.webp`**（已删）。
+- **shortcut 图标保留 Material 线性图标**（`ic_shortcut_*.xml`，白色剪影）：长按菜单四个入口需靠图形区分，不能都用标识。
+- 实况通知本轮**只备料不实现**：不加 `POST_PROMOTED_NOTIFICATIONS` 权限（见红线 4），素材就位待后续启用。
 
 设计约定：
 

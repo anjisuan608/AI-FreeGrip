@@ -20,9 +20,27 @@
   - **主页**——设备支持状态卡片 +「商品详情 · 演示」自适应布局（只跟随真实握姿）；
   - **模拟**——分段按钮手动模拟 5 种握姿 +「商品详情 · 模拟」演示区（仅跟随模拟器，与主页解耦）；
   - **设置**——主题模式（跟随系统 / 浅色 / 深色下拉三选一）、OLED 纯黑模式、应用语言、关于入口。
-- **关于（合规披露）**：设置页入口打开，展示官方《SDK 合规使用说明》要求的 7 项披露字段、SDK 文档链接与开源信息。
+- **关于（合规披露）**：设置页入口打开，展示官方《SDK 合规使用说明》要求的 7 项披露字段、商标与免责声明、SDK 文档链接与开源信息。
 - **错误码可视化**：支持状态 0~4 分别给出引导文案（开关路径、权限路径）；状态 2/3 提供「尝试重新检测」，状态 4 提供「重新检测 / 重启应用」。
 - **多语言**：简体中文（默认，应用名「适人握持」）、English（AI FreeGrip）、繁體中文（AI 隨心握），通过 Android 原生应用语言设置切换。
+
+## 应用图标
+
+启动器图标为 **自适应图标**（`res/mipmap-anydpi-v26/`），三层结构：
+
+| 层 | 资源 | 说明 |
+|---|---|---|
+| 背景 | `drawable/ic_launcher_background.xml` | 纯色满幅 |
+| 前景 | `drawable/ic_launcher_foreground.xml` | 白色 HONOR 标识，108dp 画布内 48dp 居中 |
+| 单色 | `drawable/ic_launcher_monochrome.xml` | 独立纯黑剪影，供 Android 13+ **主题图标**按壁纸/主题重新着色 |
+
+- 标识取自 HONOR 官方标识（`tools/brand/hn-lg.svg`），由 `tools/brand/gen_icons.py` 生成：解析 SVG path 后**预乘坐标**写死 `pathData`，不依赖 `<group>` 变换。
+- **48dp 的依据**：launcher mask 只保留中心 72dp 区域（半径 36dp），标识为满幅对角构图，bbox 角点距中心 `48/2·√2 = 33.9dp`；放大到 60dp（42.4dp）会被圆形 mask 切角。
+- `minSdk 34` ⇒ adaptive icon 恒生效，不再需要 legacy `mipmap-*/ic_launcher*.webp`。
+- **实况通知素材已备但未启用**：`drawable/ic_notification.xml`（24dp 白色 alpha 蒙版 smallIcon）、`drawable/ic_live_tracker.xml`（48dp tracker icon）。启用前需先评估 `POST_PROMOTED_NOTIFICATIONS` 权限与荣耀 ROM 的支持情况。
+- 长按图标的 4 个快捷方式仍用 Material 线性图标（白色剪影），以便靠图形区分入口。
+
+> **商标声明**：本程序为第三方开发者开发的演示程序，非荣耀官方应用。HONOR 标识及相关商标归荣耀终端股份有限公司所有，仅用于演示 AI 随心握能力，不表示任何官方授权、合作或背书。
 
 ## 支持设备
 
@@ -85,6 +103,7 @@ AI FreeGrip 为荣耀 MagicOS 设备能力，非荣耀设备上查询结果为�
 ## 合规
 
 - App《隐私声明》按官方样例披露集成 AI FreeGrip 的 7 项字段（见「关于」页）；
+- 应用图标使用 HONOR 官方标识，已在「关于」页与 README 明示「非荣耀官方应用、标识仅作演示用途」；
 - 演示程序纯本地将握姿映射为 UI 适配，**不收集、不上报任何个人信息**；
 - 未实现任何自启动 / 关联启动逻辑；
 - **未新增任何 manifest 权限**（开关/语言等均走系统设置页，无需声明）。
@@ -97,8 +116,11 @@ app/src/main/java/org/anjisuan608/hihonor/ai_freegrip/
   ui/            # 主页 / 模拟 / 设置 / 关于 + 自适应布局 + 主题
   MainActivity.kt # 生命周期接线 + 导航 + 设置持久化
 app/src/main/res/
+  mipmap-anydpi-v26/  # 自适应启动器图标（background/foreground/monochrome 三层）
+  drawable/            # 图标矢量资源（启动器三层 + 通知 smallIcon + 实况 tracker 预留）
   values*/       # 6 份 strings.xml（zh-CN 默认 / zh / zh-rCN / en / zh-rTW / zh-rHK，key 全量对齐）
   xml/           # locales_config.xml 等
+tools/brand/     # 标识素材与图标生成脚本（python tools/brand/gen_icons.py 可重新生成上述 drawable）
 ```
 
 架构与任务规划详见 [AGENTS.md](AGENTS.md)。
