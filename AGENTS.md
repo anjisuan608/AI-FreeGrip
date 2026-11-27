@@ -42,15 +42,27 @@
 
   ```kotlin
   // libs.versions.toml 中统一管理
-  hihonor-smartgripkit = { group = "com.hihonor.mcs", name = "smartgripkit", version = "1.0.0.300" }
+  hihonor-smartgripkit = { group = "com.hihonor.mcs", name = "smartgripkit", version = "1.0.0.302" }
   ```
 
   ⚠️ 坐标勘误：接入指南正文的 `com.hihonor.mcs:smartgripkit` **正确**；SDK 清单页所写的 `com.hihonor.mcs:smartgrip` 在 Maven 仓中为 404，系清单页笔误，不要使用。若未来版本变更，以 `https://developer.honor.com/repo/com/hihonor/mcs/smartgripkit/maven-metadata.xml` 为准。
 
-- **运行时风险（已由 SDK 源码实测确认，P1 必须防御）**：
-  - POM **零依赖**：SDK 依赖的 `com.hihonor.android.hwextdevice.*`、`com.hihonor.android.fsm.*`、`com.hihonor.android.os.SystemPropertiesEx` 等**荣耀私有 framework 类不随包分发**，只存在于 MagicOS 设备上。
-  - `SmartGripEventManager` 的**静态初始化块**里就调用了 `SystemPropertiesEx.getInt()` / `new HWExtMotion()` / `HwFoldScreenManagerEx.isFoldable()`——在非荣耀设备上首次触碰该类即抛 `ExceptionInInitializerError`/`NoClassDefFoundError`。
-  - 因此 `SmartGripRepository` 对 SDK 的每次调用都必须包 try/catch（捕 `Throwable`），失败时降级为「设备不支持」状态，绝不让 crash 冒泡到 UI；Compose `@Preview`、单元测试**一律不得触碰 SDK 类**。
+  📌 **升级流程**：先看官方[版本更新日志](https://developer.honor.com/cn/docs/aifreegrip/guides/version-history)确认变更点，再以 `maven-metadata.xml` 的 `latest` 为准；
+  升级后**必须重新比对 AAR 内 sources jar 的公开 API 与实测行为**（公开 API 是否变、错误码是否增减、线程模型、回调过滤条件），
+  并同步更新本节与「关于」页的 `compliance_sdk_version`（6 份 strings 同步）。
+  1.0.0.300 → 1.0.0.302 即属**实现重写但公开 API 未变**（详见下方运行时风险条目）。
+
+- **运行时风险与 1.0.0.302 的变化（SDK 源码实测对比，P1 仍必须防御）**：
+  - POM **零依赖**（302 依旧）：SDK 依赖的 `com.hihonor.android.hwextdevice.*`、`com.hihonor.android.fsm.*`、`com.hihonor.android.os.SystemPropertiesEx` 等**荣耀私有 framework 类不随包分发**，只存在于 MagicOS 设备上。
+  - **1.0.0.302 起 SDK 内部已自行消化该风险**（对 300 的源码 diff 实测）：
+    - 私有依赖被隔离到新增的 package-private 类 `SmartGripManagerImpl`；对外门面 `SmartGripEventManager` 不再触碰私有类。
+    - 门面先过 `isSupportedDevice()` 门禁：`Build.BRAND` 必须 equalsIgnoreCase("honor") **且** `Build.VERSION.SDK_INT >= 36`（`W_VERSION`，即 MagicOS 10.0 / Android 16 起）；
+      不满足时 `getSmartGripSupportState` 返回 `SMART_GRIP_NOT_SUPPORT`(1)、`register`/`unregister` 返回 `false`，**不再抛 `ExceptionInInitializerError`/`NoClassDefFoundError`**。
+    - **公开 API 与 300 完全一致**（常量值、方法签名、抽象监听器均未变），故升级属**无破坏性变更**，业务代码无需改动。
+  - **但 try/catch 仍不可移除**：`SmartGripManagerImpl` 的静态初始化仍会 `new HWExtMotion()` / 读 `SystemPropertiesEx` / `HwFoldScreenManagerEx.isFoldable()`；
+    若设备 brand 被伪装为 "honor"（改机/定制 ROM/模拟器）而实际缺少私有类，仍会抛 `ExceptionInInitializerError`。
+    因此 `SmartGripRepository` 对 SDK 的每次调用都必须包 try/catch（捕 `Throwable`），失败时降级为「设备不支持」状态，绝不让 crash 冒泡到 UI；Compose `@Preview`、单元测试**一律不得触碰 SDK 类**。
+  - 302 AAR 新增 `proguard.txt`（consumer 规则：keep `SmartGripEventManager`/`SmartGripEventListener`、`-dontwarn com.hihonor.android.**`），我方无需额外混淆配置；AAR 的 `AndroidManifest.xml` **无任何 `uses-permission`**（红线 4 保持）。
 
 ### 2.2 API 速览（`SmartGripEventManager`，包名 `com.hihonor.smartgripkit`，全部静态方法，私有构造）
 
@@ -64,9 +76,12 @@
 > ⚠️ `SmartGripEventListener` 是**抽象类**（`public abstract class`），Kotlin 中必须用 `object : SmartGripEventListener() { ... }` 继承，不能当接口实现。
 > ⚠️ 握持状态值**不连续**：`GRIP_STATE_UNKNOWN = 16`（不是 4/5），映射必须显式按常量值处理，不能按序号推断。
 
-SDK 源码（AAR 内 sources jar）实测行为，影响测试预期：
+SDK 源码（AAR 内 sources jar）实测行为，影响测试预期（**1.0.0.302 实测**）：
 
-- **解注册非幂等**：`unregister` 对未注册的 listener 返回 `false` 并只打日志，不抛异常 —— 我方仍须自行保证 register/unregister 成对、不重复。
+- **设备门槛（302 新增，重要）**：`SmartGripEventManager.isSupportedDevice()` 要求 `Build.BRAND` 为 `honor` **且** `SDK_INT >= 36`（MagicOS 10.0 / Android 16 起）。
+  不满足 → 支持状态直接返回 `SMART_GRIP_NOT_SUPPORT`(1)、注册/解注册返回 `false`。
+  **P4 真机验证必须用 Android 16+ 的荣耀机型**；Android 15 及以下即使机型在支持列表内也会返回「设备不支持」，属预期行为，不是 bug。
+- **解注册非幂等**：`unregister` 对未注册的 listener 返回 `false`（302 明确 `remove` 失败即 `return false`，**不会**再去调系统 `unregisterDeviceListener`），不抛异常 —— 我方仍须自行保证 register/unregister 成对、不重复。
 - **多监听器共享**：SDK 内部用 `CopyOnWriteArraySet` 管理多个 listener，仅首个注册时真正调系统接口、最后一个移除时才注销系统监听 —— 我方重复注册同一 listener 不会泄漏系统资源，但状态位要自己维护。
 - **横屏可能收不到回调**：老版本（`SMART_GRIP_VERSION <= 1`）在非折叠屏上**仅竖屏分发事件**，横屏被 SDK 主动过滤。P4 验证「横竖屏切换」时，横屏无回调属预期行为，不是 bug。
 - Context 传 `ApplicationContext`（SDK 内部也用它创建匿名监听器，避免 Activity 泄漏）。
@@ -114,8 +129,8 @@ SDK 源码（AAR 内 sources jar）实测行为，影响测试预期：
 2. **不收集个人信息**：获得用户同意前（本演示程序为纯本地握姿 → UI 适配，全程不收集、不上报任何个人信息），不得收集最终用户个人信息。
 3. **不自启动/关联启动**：非服务所必需不得自启动或关联启动；本演示程序不得实现任何自启动逻辑。
 4. **不新增权限**：SDK「所需权限：不涉及」。除非官方文档更新，**不要**在 `AndroidManifest.xml` 增加任何 `<uses-permission>`；状态 3 提到的「设备动作与方向」是系统侧权限管理入口，非 manifest 声明项。
-5. **使用最新版 SDK**：版本升级时及时更新（当前 1.0.0.300）。
-6. **HONOR 品牌标识**：应用图标使用 HONOR 官方标识（由 `tools/brand/hn-lg.svg` 派生），属第三方演示程序使用他人注册商标——
+5. **使用最新版 SDK**：版本升级时及时更新（当前 1.0.0.302）。
+6. **HONOR 品牌标识**：应用图标使用 HONOR 官方标识（由本地 `tmp/brand/hn-lg.svg` 派生），属第三方演示程序使用他人注册商标——
    **必须在「关于」页与 README 明示「非荣耀官方应用、标识仅作演示用途、不表示任何官方授权或背书」**（文案 key：`about_section_trademark` / `about_trademark_notice`，6 份 strings 同步）。
    改动图标资源或该声明措辞时，两边必须一起改，否则出现「图变了、声明没变」的失配。
 7. 合规接口配置说明一节官方标注「**不涉及**”，无需额外配置。
@@ -176,8 +191,12 @@ tab 切换带方向感知滑动动画（`AnimatedContent`：前进自右滑入�
 
 ### 图标资源规范（启动器图标 + 实况通知素材）
 
-素材：`tools/brand/hn-lg.svg`（HONOR 标识，42×42，两条纯黑 path，无渐变/描边 → 天然适配 monochrome 层）。
-生成器：`tools/brand/gen_icons.py`（纯 stdlib，解析 SVG path → **预乘坐标**后写死 pathData，规避 VectorDrawable `<group>` 变换顺序偏差；自动向上定位仓库根，可在任意目录运行）。
+素材：`tmp/brand/hn-lg.svg`（HONOR 标识，42×42，两条纯黑 path，无渐变/描边 → 天然适配 monochrome 层）。
+生成器：`tmp/brand/gen_icons.py`（纯 stdlib，解析 SVG path → **预乘坐标**后写死 pathData，规避 VectorDrawable `<group>` 变换顺序偏差；自动向上定位仓库根，可在任意目录运行）。
+
+⚠️ **素材与生成器均不入库**（`.gitignore` 已忽略 `tmp/`）：荣耀官方标识属他人注册商标素材，
+不应随本仓库分发；`app/src/main/res/drawable/` 下的**已生成结果**才是入库产物。
+改动图标时用本地脚本重新生成即可；若要复现，先自行取得标识素材放到 `tmp/brand/`。
 
 | 资源 | 用途 | viewport | 颜色 | 规格 |
 |---|---|---|---|---|
@@ -195,6 +214,9 @@ tab 切换带方向感知滑动动画（`AnimatedContent`：前进自右滑入�
 - **monochrome 必须与 foreground 分文件**：主题化只取 alpha 通道并整体替换颜色，前景若含渐变/描边会糊成色块。
 - **通知 smallIcon 必须纯白 alpha 蒙版**：系统按状态栏色着色，带色会被忽略。
 - `minSdk 34` ⇒ 全部设备 ≥26，adaptive icon 恒生效，**不再需要 legacy `mipmap-*/ic_launcher*.webp`**（已删）。
+  ⚠️ 但**目录必须保留 `-v26` 限定符**（`mipmap-anydpi-v26/`）：lint 的 `ObsoleteSdkInt` 会建议合并到不带限定符的 `mipmap-anydpi/`，
+  **在本项目不可行**——`anydpi` 不提供默认配置，而 legacy 密度变体已删光，实测 AAPT2 直接报
+  `resource mipmap/ic_launcher not found`。`-v26` 才是这里唯一的默认配置来源。
 - **shortcut 图标保留 Material 线性图标**（`ic_shortcut_*.xml`，白色剪影）：长按菜单四个入口需靠图形区分，不能都用标识。
 - 实况通知本轮**只备料不实现**：不加 `POST_PROMOTED_NOTIFICATIONS` 权限（见红线 4），素材就位待后续启用。
 
@@ -218,6 +240,10 @@ tab 切换带方向感知滑动动画（`AnimatedContent`：前进自右滑入�
 - **P3 — 合规页**：`AboutScreen` 展示第 3 节披露字段；从设置页「关于」入口可达（子页面 + 返回）。
 - **P4 — 真机验证**：在支持设备（见支持的设备列表文档）上验证：支持状态 0 全流程、状态 2/3 的引导跳转文案、onPause/onResume 反复注册无泄漏、横竖屏/前后台切换稳定。
 - **P5 — 收尾**：README（接入步骤 + 截图 + 支持设备说明）、`.gitignore` 复核（勿提交 aar/keystore/local.properties）、全量构建通过。
+- **P6 — 图标与 SDK 版本跟进**（2026-11 已完成）：
+  - 启动器图标改造为自适应图标三层 + 独立 monochrome 层，实况通知素材只备料不启用（见「图标资源规范」）；
+  - SDK 升级 1.0.0.300 → 1.0.0.302：公开 API 未变、实现重写，新增设备门槛 `brand=honor && SDK_INT>=36`（见 2.1/2.2）。
+  - ⚠️ P4 真机验证必须用 **Android 16+ 的荣耀机型**，否则一律返回「设备不支持」。
 
 ---
 

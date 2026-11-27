@@ -10,7 +10,7 @@
 | 语言 / UI | Kotlin 2.2.10 + Jetpack Compose（Material3） |
 | 构建 | AGP 9.4.1，Gradle Version Catalog，Java 17 |
 | SDK 范围 | minSdk 34 / targetSdk 37 / compileSdk 37 |
-| SDK | `com.hihonor.mcs:smartgripkit:1.0.0.300` |
+| SDK | `com.hihonor.mcs:smartgripkit:1.0.0.302` |
 | 许可证 | [MIT](./LICENSE) |
 
 ## 功能
@@ -34,9 +34,9 @@
 | 前景 | `drawable/ic_launcher_foreground.xml` | 白色 HONOR 标识，108dp 画布内 48dp 居中 |
 | 单色 | `drawable/ic_launcher_monochrome.xml` | 独立纯黑剪影，供 Android 13+ **主题图标**按壁纸/主题重新着色 |
 
-- 标识取自 HONOR 官方标识（`tools/brand/hn-lg.svg`），由 `tools/brand/gen_icons.py` 生成：解析 SVG path 后**预乘坐标**写死 `pathData`，不依赖 `<group>` 变换。
+- 标识取自 HONOR 官方标识，由本地脚本生成（素材与生成脚本保存在 `tmp/brand/`，**不入库**，避免将他人注册商标素材随仓库分发）：解析 SVG path 后**预乘坐标**写死 `pathData`，不依赖 `<group>` 变换。
 - **48dp 的依据**：launcher mask 只保留中心 72dp 区域（半径 36dp），标识为满幅对角构图，bbox 角点距中心 `48/2·√2 = 33.9dp`；放大到 60dp（42.4dp）会被圆形 mask 切角。
-- `minSdk 34` ⇒ adaptive icon 恒生效，不再需要 legacy `mipmap-*/ic_launcher*.webp`。
+- `minSdk 34` ⇒ adaptive icon 恒生效，不再需要 legacy `mipmap-*/ic_launcher*.webp`；目录保留 `-v26` 限定符（`anydpi` 不提供默认配置，去掉 `-v26` 会导致 AAPT2 链接失败）。
 - **实况通知素材已备但未启用**：`drawable/ic_notification.xml`（24dp 白色 alpha 蒙版 smallIcon）、`drawable/ic_live_tracker.xml`（48dp tracker icon）。启用前需先评估 `POST_PROMOTED_NOTIFICATIONS` 权限与荣耀 ROM 的支持情况。
 - 长按图标的 4 个快捷方式仍用 Material 线性图标（白色剪影），以便靠图形区分入口。
 
@@ -45,6 +45,8 @@
 ## 支持设备
 
 AI FreeGrip 为荣耀 MagicOS 设备能力，非荣耀设备上查询结果为「设备不支持」并按官方建议隐藏功能入口（SDK 依赖的荣耀私有 framework 类不在普通设备上，本程序对所有 SDK 调用做了降级防御）。
+
+> **设备门槛（SDK 1.0.0.302 起）**：SDK 内置 `isSupportedDevice()` 门禁，要求 `Build.BRAND` 为 `honor` **且**系统 `SDK_INT >= 36`（MagicOS 10.0 / Android 16 起）。低于该版本或非荣耀品牌的设备会直接返回「设备不支持」，属预期行为。
 
 支持的具体机型以官方文档为准：
 
@@ -74,7 +76,7 @@ AI FreeGrip 为荣耀 MagicOS 设备能力，非荣耀设备上查询结果为�
 2. **依赖**：统一进 `gradle/libs.versions.toml`：
 
    ```kotlin
-   hihonor-smartgripkit = { group = "com.hihonor.mcs", name = "smartgripkit", version = "1.0.0.300" }
+   hihonor-smartgripkit = { group = "com.hihonor.mcs", name = "smartgripkit", version = "1.0.0.302" }
    ```
 
 3. **生命周期**（官方要求）：
@@ -89,8 +91,10 @@ AI FreeGrip 为荣耀 MagicOS 设备能力，非荣耀设备上查询结果为�
    - 监听器回调 `onSmartGripEventChanged(state)` 运行在**系统设备事件线程**，更新 UI 前必须切主线程；
    - 握持状态值不连续：`UNKNOWN = 16`（不是 4/5），映射必须按常量值处理；
    - `SmartGripEventListener` 是**抽象类**，Kotlin 中用 `object : SmartGripEventListener() { ... }` 继承；
-   - SDK POM 零依赖、静态初始化块触碰荣耀私有类——非荣耀设备上首次调用即可能抛
-     `ExceptionInInitializerError`，**每次 SDK 调用都应包 try/catch（`Throwable`）降级**，勿让其冒泡到 UI。
+   - SDK POM 零依赖；1.0.0.302 起 SDK 已把荣耀私有 framework 调用隔离到内部实现类，
+     并在门面层加 `isSupportedDevice()` 门禁（`brand=honor` 且 `SDK_INT>=36`），
+     非荣耀设备不再抛 `ExceptionInInitializerError`；但设备品牌被伪装时仍可能缺类，
+     **每次 SDK 调用都应包 try/catch（`Throwable`）降级**，勿让其冒泡到 UI。
 
 本仓库将全部 SDK 交互收敛在 `grip/SmartGripRepository` 单一出口，UI 只依赖 `GripState` / `GripSupportStatus`，单元测试无需真机。
 
@@ -99,6 +103,7 @@ AI FreeGrip 为荣耀 MagicOS 设备能力，非荣耀设备上查询结果为�
 - [接入指导](https://developer.honor.com/cn/docs/aifreegrip/guides/smartgrip-guide)
 - [合规使用说明](https://developer.honor.com/cn/docs/aifreegrip/guides/compliance-instructions)
 - [错误码](https://developer.honor.com/cn/docs/aifreegrip/reference/error-code)
+- [版本更新日志](https://developer.honor.com/cn/docs/aifreegrip/guides/version-history)（SDK 升级前先看变更说明）
 
 ## 合规
 
@@ -116,11 +121,10 @@ app/src/main/java/org/anjisuan608/hihonor/ai_freegrip/
   ui/            # 主页 / 模拟 / 设置 / 关于 + 自适应布局 + 主题
   MainActivity.kt # 生命周期接线 + 导航 + 设置持久化
 app/src/main/res/
-  mipmap-anydpi-v26/  # 自适应启动器图标（background/foreground/monochrome 三层）
+  mipmap-anydpi/     # 自适应启动器图标（background/foreground/monochrome 三层）
   drawable/            # 图标矢量资源（启动器三层 + 通知 smallIcon + 实况 tracker 预留）
   values*/       # 6 份 strings.xml（zh-CN 默认 / zh / zh-rCN / en / zh-rTW / zh-rHK，key 全量对齐）
   xml/           # locales_config.xml 等
-tools/brand/     # 标识素材与图标生成脚本（python tools/brand/gen_icons.py 可重新生成上述 drawable）
 ```
 
 架构与任务规划详见 [AGENTS.md](AGENTS.md)。

@@ -11,9 +11,10 @@ import com.hihonor.smartgripkit.SmartGripEventManager
  * `SmartGripEventManager` 的唯一封装——本类是整个 App 触碰 SDK 的**唯一出口**。
  *
  * 之所以必须集中到一处（AGENTS.md 4. 架构规划）：
- * 1. SDK 的 POM 零依赖，它用到的荣耀私有 framework 类只存在于 MagicOS 设备上，
- *    非荣耀设备首次触碰 `SmartGripEventManager` 就会在静态初始化里抛
- *    `ExceptionInInitializerError`/`NoClassDefFoundError`——必须逐调用点 try/catch 兜底；
+ * 1. SDK 的 POM 零依赖，它用到的荣耀私有 framework 类只存在于 MagicOS 设备上。
+ *    1.0.0.302 起 SDK 已在门面层加 `isSupportedDevice()` 门禁（`brand=honor` 且 `SDK_INT>=36`）
+ *    并把私有依赖隔离到内部实现类，非荣耀设备不再抛 `ExceptionInInitializerError`；
+ *    但设备品牌被伪装时内部实现类仍可能缺类——**逐调用点 try/catch 兜底不能移除**；
  * 2. UI 层只依赖 [GripState]/[GripSupportStatus]，单元测试和 Compose 预览因此完全不碰 SDK。
  *
  * 生命周期调用时机（官方 2.4）：`onCreate` 查询 → `onResume` 注册 → `onPause`/`onDestroy` 解注册。
@@ -79,7 +80,7 @@ class SmartGripRepository(context: Context) {
             }
             ok
         } catch (t: Throwable) {
-            // 非荣耀设备走这里：静态初始化即炸，降级为注册失败
+            // 品牌被伪装成 honor、但缺少荣耀私有 framework 类的设备走这里：降级为注册失败
             Log.w(TAG, "registerSmartGripMotionListener failed", t)
             false
         }

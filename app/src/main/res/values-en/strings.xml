@@ -113,7 +113,7 @@
     <string name="label_permission">Permissions required to implement SDK features</string>
     <string name="label_privacy_link">SDK privacy policy link</string>
     <string name="value_not_involved">Not involved</string>
-    <string name="compliance_sdk_version">Current SDK version: com.hihonor.mcs:smartgripkit 1.0.0.300</string>
+    <string name="compliance_sdk_version">Current SDK version: com.hihonor.mcs:smartgripkit 1.0.0.302</string>
     <string name="compliance_note">Note: this demo maps grip poses to layout changes entirely on device. It does not collect or upload any personal information and implements no auto-start or associated-start behavior.</string>
     <!-- Trademark and disclaimer: this is a third-party demo, the HONOR mark is for demonstration only -->
     <string name="about_section_trademark">Trademark and disclaimer</string>

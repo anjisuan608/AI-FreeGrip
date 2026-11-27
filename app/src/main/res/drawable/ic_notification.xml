@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 通知 / 实况通知 smallIcon：白色单色 alpha 剪影，24dp 网格内 22dp 居中。状态栏与实况通知 chip 均使用此图标。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportHeight="24"
+    tools:ignore="UnusedResources">
     <path
         android:fillColor="#FFFFFFFF"
         android:pathData="M19.2628,3.7416L15.2772,6.0435C12.6949,4.6194 9.3824,5.0029 7.1924,7.1934C5.0024,9.3838 4.6196,12.697 6.0427,15.2798L3.7413,19.2662C-0.0676,14.9462 0.093,8.3513 4.2215,4.2219C8.3494,0.0932 14.9429,-0.0681 19.2628,3.7416Z" />
