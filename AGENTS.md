@@ -211,7 +211,7 @@ tab 切换带方向感知滑动动画（`AnimatedContent`：前进自右滑入�
 | `drawable/ic_launcher_foreground.xml` | 自适应前景 | 108 | `#FF000000` | 标识 48dp 居中 |
 | `drawable/ic_launcher_monochrome.xml` | 主题图标层（API 33+） | 108 | `#FF000000` | 与前景**分文件**，纯黑扁平剪影 |
 | `drawable/ic_notification.xml` | 通知 / 实况通知 smallIcon | 24 | `#FFFFFFFF` | 标识 22dp 居中 |
-| `drawable/ic_live_tracker.xml` | 实况 tracker icon（预留） | 48 | `#FF000000` | 标识 44dp 居中 |
+| `drawable/ic_live_tracker.xml` | 实况 tracker icon（**预留，当前未接线**） | 48 | `#FF000000` | 标识 44dp 居中 |
 | `mipmap-anydpi-v26/ic_launcher{,_round}.xml` | 自适应图标 | — | — | 三层引用上面三个 drawable |
 
 硬约束（改动前先读）：
@@ -237,7 +237,6 @@ Android 16 / API 36 的 promoted ongoing 通知，两种形态：**胶囊**（�
 | `notification/LiveUpdateSnapshot.kt` | 通知内容快照（真实握姿 + 支持状态），不含 View 依赖 |
 | `notification/LiveUpdateReceiver.kt` | 卡片按钮广播接收端（重新检测 / 刷新状态 / **被划掉**），`exported="false"` |
 | `notification/LiveUpdateSupport.kt` | 可用性判定（`MIN_SDK_FOR_LIVE_UPDATE = 36`），供设置页置灰与控制器短路共用 |
-| `notification/GripDistribution.kt` | 近期握姿比例统计（滑动窗口，未识别不计入），驱动卡片比例条 |
 
 官方硬性要求（缺一则不提升为实况通知）：样式 ∈ {Standard, BigTextStyle, CallStyle, ProgressStyle, MetricStyle}；
 manifest 声明 `POST_PROMOTED_NOTIFICATIONS`；请求提升；ongoing；有 contentTitle；无自定义 RemoteViews；
@@ -249,7 +248,7 @@ manifest 声明 `POST_PROMOTED_NOTIFICATIONS`；请求提升；ongoing；有 con
 |---|---|
 | 胶囊用 `setShortCriticalText` 传状态信息 | 短文案：左侧/右侧/两侧/未握持/未识别/错误（en: Left/Right/Both/None/Unknown/Error） |
 | 胶囊宽上限 96dp；**文本 <7 字符才保证全显** | 英文最长 `Unknown` 恰为 7 字符（边界值，96dp 内可能截断）→ 真机需确认；如截断则改用更短词 |
-| 卡片用 `ProgressStyle` 的 segments 表达不同类别 + trackerIcon | 5 个 segment = 5 种握姿的近期占比；trackerIcon = `ic_live_tracker`（预留图标） |
+| 卡片用 `ProgressStyle` 呈现进度条 | **不定（indeterminate）进度条**——表示实况通知这项实时活动持续进行中，对应 MD3 `LinearProgressIndicator(progress = null)` |
 | **用户划掉后不要重新发布**（`setDeleteIntent` 检测） | `ACTION_DISMISSED` 广播 → `dismissedByUser` → 停止发布，用户重新打开应用才恢复 |
 | `canPostPromotedNotifications()` 检测用户是否禁用 | 设置页显示「前往系统设置开启实况通知」入口 |
 | 跳系统设置的 action | 文档写 `Settings.ACTION_MANAGE_APP_PROMOTED_NOTIFICATIONS`，**但该常量在 API 37 SDK 中已不存在**，实际可用名是 `Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS`（since=36）→ 本工程用后者 |
@@ -269,8 +268,14 @@ androidx 内部统一走 extras 键 `android.requestPromotedOngoing`，36.0 / 36
   **本来就是错误态** → 回到胶囊态**不展开**、不重复提醒（`LiveUpdateController.lastPublishedWasError` 记录）。
 - **只跟随真实握姿**：`AIFreegripApp` 只在 repository 的真实回调里调 `publishLiveUpdate()`；
   模拟器只写 `uiState.simulatedGrip`，完全不参与通知内容。
-- **卡片比例条**：`ProgressStyle` 的 5 个 segment = 左手/右手/双手/未握持/未识别 的近期占比
-  （`GripDistribution` 滑动窗口统计，**未识别不计入**——它是「读不到」而非一种握姿）；trackerIcon 用预留的 `ic_live_tracker`。
+- **卡片进度条**：`Notification.ProgressStyle` 的**不定（indeterminate）模式**
+  （`setProgressIndeterminate(true)` + `setStyledByProgress(false)`），表示这项实时活动持续进行中——
+  语义对应 MD3 的 `LinearProgressIndicator(progress = null)`。
+  ⚠️ **通知里放不了 Compose 组件**：通知卡片由系统模板渲染，不在 App 的 View 树内，
+  因此无法直接用 MD3 的 `LinearProgressIndicator`；通知体系里唯一可用的进度条就是 `ProgressStyle`。
+  该模式下 `setProgress` / `setProgressSegments` / `setProgressPoints` / `setProgressTrackerIcon`
+  **全部被忽略**，故不需要握姿比例统计（原 `GripDistribution` 已删除）与 tracker 图标
+  （`ic_live_tracker` 保留为预留素材，当前未接线）。
 - **权限**：`POST_NOTIFICATIONS`（运行时，MainActivity 申请；拒绝则关闭开关，避免显示"已开启"但无通知）
   + `POST_PROMOTED_NOTIFICATIONS`（非运行时，manifest 声明）。二者仅用于本程序通知功能，不涉及个人信息。
 - **降级预案**：若将来把 minSdk 下调到 36 以下，改 `LiveUpdateSupport.MIN_SDK_FOR_LIVE_UPDATE` 即可——

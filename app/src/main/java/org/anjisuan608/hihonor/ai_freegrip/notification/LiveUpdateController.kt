@@ -9,7 +9,6 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.graphics.drawable.IconCompat
 import org.anjisuan608.hihonor.ai_freegrip.R
 import org.anjisuan608.hihonor.ai_freegrip.grip.GripState
 
@@ -151,14 +150,13 @@ class LiveUpdateController(private val context: Context) {
         val body = context.getString(bodyOf(snapshot))
         builder.setContentText(body)
 
-        // 卡片样式：正常态用 ProgressStyle 呈现「握持状态比例条」（官方推荐用
-        // segments 表达不同类别 + trackerIcon 指示当前位置）；错误态用 BigTextStyle
-        // 展示引导文案（比例条在错误时没有意义）。
+        // 卡片样式：正常态用 ProgressStyle 呈现不定进度条（表示实况通知持续进行中）；
+        // 错误态用 BigTextStyle 展示引导文案（此时活动已中断，进度条无意义）。
         builder.setStyle(
             if (snapshot.isError) {
                 NotificationCompat.BigTextStyle().bigText(body)
             } else {
-                progressStyle(snapshot)
+                progressStyle()
             }
         )
 
@@ -185,54 +183,24 @@ class LiveUpdateController(private val context: Context) {
     }
 
     /**
-     * 卡片的「握持状态比例条」。
+     * 卡片的进度条：**不定（indeterminate）** 线性进度指示器。
      *
-     * 官方推荐用 `ProgressStyle` 的 segments 表达一段旅程的不同类别，并用
-     * trackerIcon 指示当前位置——这里正好对应需求里的「显示完整的握持状态，
-     * 比例 左手握持、右手握持、双手握持、未握持、未识别」：
-     * - 5 个 segment 分别对应 5 种握姿，长度 = 近期观测占比；
-     * - trackerIcon 用预留的 [R.drawable.ic_live_tracker]，停在当前握姿所在段；
-     * - 尚无样本时给一个确定长度（而非空条），避免官方文档所说的「empty state」。
+     * 语义：实况通知代表「一项正在进行的实时活动」——不定进度条表示该活动持续进行中，
+     * 与 MD3 `LinearProgressIndicator(progress = null)` 的语义一致（不知道总量、只知在跑）。
+     *
+     * ⚠️ **通知里放不了 Compose 组件**：通知卡片由系统模板渲染，不在 App 的 View 树内，
+     * 因此无法直接使用 MD3 的 `LinearProgressIndicator`。通知体系里唯一可用的进度条是
+     * `Notification.ProgressStyle`，其 `setProgressIndeterminate(true)` 正是系统侧
+     * 对「不定进度条」的渲染（对应官方文档 Figure 5 的 indeterminate 形态）。
+     *
+     * 该模式下 `setProgress` / `setProgressSegments` / `setProgressPoints` /
+     * `setProgressTrackerIcon` **全部被忽略**，故不再传这些参数（也就不需要
+     * 握姿比例统计与 tracker 图标）。
      */
-    private fun progressStyle(snapshot: LiveUpdateSnapshot): NotificationCompat.ProgressStyle {
-        val ratios = snapshot.distribution
-        val segments = mutableListOf<NotificationCompat.ProgressStyle.Segment>()
-        var cumulative = 0
-        GripState.entries.forEachIndexed { index, state ->
-            // 未识别不参与比例统计（它是「读不到」而非一种握姿）
-            if (state == GripState.Unknown) return@forEachIndexed
-            val ratio = ratios.getOrElse(index) { 0f }
-            // 每种握姿至少留 1 单位长度，保证该类别在条上可见
-            val length = maxOf(1, (ratio * TOTAL_SCALE).toInt())
-            cumulative += length
-            segments.add(
-                NotificationCompat.ProgressStyle.Segment(length)
-                    .setColor(segmentColor(state))
-            )
-        }
-        if (segments.isEmpty()) {
-            segments.add(
-                NotificationCompat.ProgressStyle.Segment(TOTAL_SCALE)
-                    .setColor(segmentColor(GripState.Unknown))
-            )
-            cumulative = TOTAL_SCALE
-        }
-        return NotificationCompat.ProgressStyle()
-            .setProgressSegments(segments)
-            .setProgress(cumulative)
-            .setProgressTrackerIcon(
-                IconCompat.createWithResource(context, R.drawable.ic_live_tracker)
-            )
-    }
-
-    /** 各握姿在比例条上的配色（与 App 内语义一致：左=绿 / 右=蓝 / 双手=紫 / 未握持=灰）。 */
-    private fun segmentColor(state: GripState): Int = when (state) {
-        GripState.LeftHand -> 0xFF4CAF50.toInt()
-        GripState.RightHand -> 0xFF2196F3.toInt()
-        GripState.BothHands -> 0xFF9C27B0.toInt()
-        GripState.NotHeld -> 0xFF9E9E9E.toInt()
-        GripState.Unknown -> 0xFFFF9800.toInt()
-    }
+    private fun progressStyle(): NotificationCompat.ProgressStyle =
+        NotificationCompat.ProgressStyle()
+            .setProgressIndeterminate(true)
+            .setStyledByProgress(false)
 
     /** 胶囊（状态栏）右侧的极短文案。 */
     private fun shortLabelOf(snapshot: LiveUpdateSnapshot): Int = when {
@@ -353,8 +321,5 @@ class LiveUpdateController(private val context: Context) {
         private const val REQUEST_CONTENT = 1
         private const val REQUEST_SETTINGS = 2
         private const val REQUEST_DISMISSED = 3
-
-        /** 比例条总长度刻度（各段长度按占比乘以此值换算）。 */
-        private const val TOTAL_SCALE = 100
     }
 }

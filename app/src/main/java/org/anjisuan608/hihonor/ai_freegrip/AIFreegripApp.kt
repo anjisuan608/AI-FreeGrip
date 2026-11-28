@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 import org.anjisuan608.hihonor.ai_freegrip.grip.GripState
 import org.anjisuan608.hihonor.ai_freegrip.grip.GripSupportStatus
 import org.anjisuan608.hihonor.ai_freegrip.grip.SmartGripRepository
-import org.anjisuan608.hihonor.ai_freegrip.notification.GripDistribution
 import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateController
 import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateSnapshot
 import org.anjisuan608.hihonor.ai_freegrip.ui.GripUiState
@@ -61,9 +60,6 @@ class AIFreegripApp : Application() {
      * 模拟器的 [setSimulatedGrip] 完全不参与，避免通知显示演示用的假状态。
      */
     private lateinit var liveUpdateController: LiveUpdateController
-
-    /** 近期握持状态比例统计（供实况通知卡片的比例条使用）。 */
-    private val gripDistribution = GripDistribution()
 
     override fun onCreate() {
         super.onCreate()
@@ -127,8 +123,6 @@ class AIFreegripApp : Application() {
         val ok = gripRepository.register { grip ->
             // 回调已在 repository 内切到主线程
             uiState = uiState.copy(grip = grip)
-            // 统计近期握姿分布，供实况通知卡片的比例条使用（只记真实握姿）
-            gripDistribution.record(grip)
             // 实况通知只跟随真实握姿（模拟器不参与）
             publishLiveUpdate()
         }
@@ -214,11 +208,7 @@ class AIFreegripApp : Application() {
             return
         }
         liveUpdateController.publish(
-            LiveUpdateSnapshot(
-                grip = uiState.grip,
-                support = uiState.support,
-                distribution = gripDistribution.ratios(),
-            )
+            LiveUpdateSnapshot(grip = uiState.grip, support = uiState.support)
         )
     }
 
