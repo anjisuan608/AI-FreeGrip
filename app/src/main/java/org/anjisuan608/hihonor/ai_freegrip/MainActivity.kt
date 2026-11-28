@@ -1,10 +1,14 @@
 package org.anjisuan608.hihonor.ai_freegrip
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,9 +18,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateSupport
 import org.anjisuan608.hihonor.ai_freegrip.ui.AppPage
 import org.anjisuan608.hihonor.ai_freegrip.ui.AppScaffold
 import org.anjisuan608.hihonor.ai_freegrip.ui.MainScreen
@@ -50,6 +57,42 @@ class MainActivity : BaseAppActivity() {
         applyShortcutRoute(intent)
 
         setContent {
+            // 实况通知需要 POST_NOTIFICATIONS 运行时权限（未授予则通知不显示）。
+            // 请求时机：首次进入且开关为开，或用户在设置页手动开启时。
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (!granted) {
+                    // 未授权：关闭实况通知开关，避免设置页显示"已开启"但实际无通知
+                    app.applyLiveUpdateEnabled(false)
+                }
+            }
+
+            /** 开启实况通知前确保已获得通知权限。 */
+            fun enableLiveUpdate() {
+                val granted = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    app.applyLiveUpdateEnabled(true)
+                } else {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+
+            LaunchedEffect(Unit) {
+                val needPermission = app.liveUpdateEnabled &&
+                    LiveUpdateSupport.isSupported &&
+                    ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    ) != PackageManager.PERMISSION_GRANTED
+                if (needPermission) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+
             AppTheme {
                 // 返回键：非主页 tab 先回主页；主页交系统（finish + 预测性返回动画）
                 BackHandler(enabled = currentPage != AppPage.Home) {
@@ -94,8 +137,17 @@ class MainActivity : BaseAppActivity() {
                             AppPage.Settings -> SettingsScreen(
                                 darkMode = app.darkMode,
                                 oledBlack = app.oledBlack,
+                                liveUpdateEnabled = app.liveUpdateEnabled,
+                                liveUpdateSupported = LiveUpdateSupport.isSupported,
+                                liveUpdateBlockedBySystem = !app.canPostPromotedNotifications(),
                                 onDarkModeChange = app::applyDarkMode,
                                 onOledBlackChange = app::applyOledBlack,
+                                onLiveUpdateChange = { enabled ->
+                                    if (enabled) enableLiveUpdate() else app.applyLiveUpdateEnabled(false)
+                                },
+                                onOpenLiveUpdateSettings = {
+                                    app.openPromotedNotificationSettings(this@MainActivity)
+                                },
                                 onOpenLanguageSettings = {
                                     app.openAppLocaleSettings(this@MainActivity)
                                 },

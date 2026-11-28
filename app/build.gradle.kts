@@ -11,10 +11,12 @@ android {
 
     defaultConfig {
         applicationId = "org.anjisuan608.hihonor.ai_freegrip"
-        minSdk = 34
+        // API 36（Android 16）：实况通知（promoted ongoing）要求 36+，
+        // 且与 SmartGrip SDK 1.0.0.302 的设备门槛（SDK_INT>=36）保持一致
+        minSdk = 36
         targetSdk = 37
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 111
+        versionName = "1.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

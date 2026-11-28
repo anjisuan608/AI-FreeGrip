@@ -12,6 +12,10 @@ import org.anjisuan608.hihonor.ai_freegrip.ui.theme.AIFreegripTheme
  * - 握持监听生命周期桥接（官方 2.4）：每个前台界面 onResume 注册、onPause 解注册。
  *   同屏同时只有一个 Activity，系统切换顺序为 A.pause → B.resume，
  *   repository 对重复注册幂等，界面轮换不会打断监听。
+ *
+ * ⚠️ **实况通知开启时例外**：onPause 不解注册监听器——实况通知要在应用退到后台时
+ * 继续刷新状态栏胶囊/卡片，否则用户一回到桌面通知就冻结。详见
+ * [AIFreegripApp.onPauseUnregister]。
  */
 abstract class BaseAppActivity : ComponentActivity() {
 

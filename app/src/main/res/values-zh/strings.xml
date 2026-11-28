@@ -115,8 +115,31 @@
     <string name="label_privacy_link">SDK 隐私声明链接</string>
     <string name="value_not_involved">不涉及</string>
     <string name="compliance_sdk_version">当前 SDK 版本：com.hihonor.mcs:smartgripkit 1.0.0.302</string>
-    <string name="compliance_note">说明：本演示程序仅在本地把握姿映射为布局变化，不收集、不上传任何个人信息，也未实现自启动/关联启动。</string>
+    <string name="compliance_note">说明：本演示程序仅在本地把握姿映射为布局变化，不收集、不上传任何个人信息，也未实现自启动/关联启动。实况通知功能会申请通知权限（POST_NOTIFICATIONS），仅用于在状态栏展示当前握持状态，不涉及个人信息。</string>
     <!-- 商标与免责声明：本程序为第三方演示程序，HONOR 标识仅作演示用途 -->
     <string name="about_section_trademark">商标与免责声明</string>
     <string name="about_trademark_notice">本应用为第三方开发者开发的演示程序，非荣耀官方应用。HONOR 标识及相关商标归荣耀终端股份有限公司所有，此处仅用于演示 AI 随心握能力，不表示任何官方授权、合作或背书。相关产品与服务以荣耀官方渠道为准。</string>
+    <!-- 实况通知（Live Update）：胶囊短文案 + 卡片文案 + 操作按钮 -->
+    <string name="live_update_title">AI 随心握</string>
+    <string name="live_update_channel_name">握持状态</string>
+    <string name="live_update_channel_desc">在状态栏实时显示当前握持状态</string>
+    <!-- 胶囊（状态栏芯片）右侧的极短文案，与卡片的完整状态名一一对应 -->
+    <string name="live_short_left">左侧</string>
+    <string name="live_short_right">右侧</string>
+    <string name="live_short_both">两侧</string>
+    <string name="live_short_none">未握持</string>
+    <string name="live_short_unknown">未识别</string>
+    <string name="live_short_error">错误</string>
+    <!-- 卡片操作按钮 -->
+    <string name="live_action_recheck">重新检测</string>
+    <string name="live_action_refresh">刷新状态</string>
+    <string name="live_action_details">查看详细</string>
+    <string name="live_action_open_settings">打开设置</string>
+    <!-- 设置页 · 通知 -->
+    <string name="settings_section_notifications">通知</string>
+    <string name="settings_live_update_title">实况通知</string>
+    <string name="settings_live_update_desc">在状态栏以胶囊形式实时显示当前握持状态；出现异常时展开为卡片并提供处理入口。</string>
+    <string name="settings_live_update_unavailable">当前系统版本不支持实况通知，该功能已停用。</string>
+    <string name="settings_live_update_blocked">系统未允许本应用发送通知，或已在系统设置中关闭实况通知。</string>
+    <string name="settings_live_update_open_system_settings">前往系统设置开启实况通知</string>
 </resources>

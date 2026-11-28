@@ -2,6 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!--
+      实况通知（Live Update / promoted ongoing notification，Android 16 / API 36+）：
+      - POST_NOTIFICATIONS：运行时权限，用户拒绝则实况通知不显示（Android 13+ 通用要求）。
+      - POST_PROMOTED_NOTIFICATIONS：**非运行时**权限，官方明确要求声明，
+        否则系统不会把通知提升为「实况通知」（状态栏胶囊形态）。
+      ⚠️ 这两个权限只用于本程序自身的通知功能，不涉及任何个人信息；
+      SmartGrip SDK 本身仍「所需权限：不涉及」（见 AGENTS.md 第 3 节红线 4）。
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
     <!-- 状态共享容器：uiState/主题/握持监听/偏好 的唯一持有方 -->
     <application
         android:name=".AIFreegripApp"
@@ -61,6 +72,14 @@
             android:exported="true"
             android:label="@string/about_title"
             android:theme="@style/Theme.AIFreegrip" />
+
+        <!--
+          实况通知卡片按钮的接收端（重新检测 / 刷新状态）。
+          显式广播（PendingIntent 指向本类），不导出，外部应用无法触发。
+        -->
+        <receiver
+            android:name=".notification.LiveUpdateReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -12,7 +12,7 @@
 | 包名 | `org.anjisuan608.hihonor.ai_freegrip` |
 | 语言/UI | Kotlin 2.2.10 + Jetpack Compose（Material3，BOM 2026.02.01） |
 | 构建 | AGP 9.4.1，Gradle Version Catalog（`gradle/libs.versions.toml`），configuration-cache 已开启 |
-| SDK 范围 | minSdk 34 / targetSdk 37 / compileSdk 37，**Java 17**（2026-09 由 11 升级；构建 daemon 用 JDK 25 LTS） |
+| SDK 范围 | minSdk 36 / targetSdk 37 / compileSdk 37，**Java 17**（2026-09 由 11 升级；构建 daemon 用 JDK 25 LTS） |
 | 现状 | 已完成 P0：接入 SmartGripKit SDK 依赖（坐标经官方 Maven 仓实测） |
 
 **目标**：做一个演示程序，展示 AI FreeGrip 握持检测能力——根据用户握姿（未握持/左手/右手/双手/未识别）实时调整 Compose UI 布局与交互入口位置，并完整演示支持状态查询、监听器注册/解注册、错误码处理与合规披露。
@@ -114,6 +114,13 @@ SDK 源码（AAR 内 sources jar）实测行为，影响测试预期（**1.0.0.3
 | `onResume` | 设备支持（状态 0）时调 `registerSmartGripMotionListener` 注册 |
 | `onPause` / `onDestroy` | 调 `unregisterSmartGripMotionListener` 解注册，避免监听器泄漏 |
 
+> ⚠️ **实况通知开启时的例外（有意偏离，勿当 bug 修）**：实况通知要求应用退到后台后
+> 状态栏胶囊/卡片**继续实时刷新**，因此 `AIFreegripApp.onPauseUnregister()` 在
+> `liveUpdateEnabled == true` 时**保持注册**（官方 2.4 的解注册建议是为了省资源，
+> 而实况通知的语义恰恰要求后台持续采集）。实测：若无条件解注册，用户一回到桌面
+> 事件源即断开，通知立刻冻结在旧状态。
+> 实况通知**关闭**时仍严格按官方建议在 `onPause` 解注册，不泄漏监听器。
+
 ---
 
 ## 3. 合规红线（来自合规使用说明，任何改动不得违反）
@@ -213,12 +220,61 @@ tab 切换带方向感知滑动动画（`AnimatedContent`：前进自右滑入�
   bbox 角点距中心 `48/2·√2 = 33.9dp < 36dp`；放大到 60dp 变 42.4dp → **圆形 mask 切角**。
 - **monochrome 必须与 foreground 分文件**：主题化只取 alpha 通道并整体替换颜色，前景若含渐变/描边会糊成色块。
 - **通知 smallIcon 必须纯白 alpha 蒙版**：系统按状态栏色着色，带色会被忽略。
-- `minSdk 34` ⇒ 全部设备 ≥26，adaptive icon 恒生效，**不再需要 legacy `mipmap-*/ic_launcher*.webp`**（已删）。
+- `minSdk 36` ⇒ 全部设备 ≥26，adaptive icon 恒生效，**不再需要 legacy `mipmap-*/ic_launcher*.webp`**（已删）。
   ⚠️ 但**目录必须保留 `-v26` 限定符**（`mipmap-anydpi-v26/`）：lint 的 `ObsoleteSdkInt` 会建议合并到不带限定符的 `mipmap-anydpi/`，
   **在本项目不可行**——`anydpi` 不提供默认配置，而 legacy 密度变体已删光，实测 AAPT2 直接报
   `resource mipmap/ic_launcher not found`。`-v26` 才是这里唯一的默认配置来源。
 - **shortcut 图标保留 Material 线性图标**（`ic_shortcut_*.xml`，白色剪影）：长按菜单四个入口需靠图形区分，不能都用标识。
-- 实况通知本轮**只备料不实现**：不加 `POST_PROMOTED_NOTIFICATIONS` 权限（见红线 4），素材就位待后续启用。
+
+### 实况通知（Live Update）
+
+Android 16 / API 36 的 promoted ongoing 通知，两种形态：**胶囊**（状态栏小胶囊）与**卡片**（通知栏展开）。
+
+| 资源/类 | 职责 |
+|---|---|
+| `drawable/ic_notification.xml` | 胶囊左侧的 smallIcon（24dp 白色 alpha 蒙版，系统按状态栏色着色） |
+| `notification/LiveUpdateController.kt` | 通知的**唯一出口**：建渠道、拼装胶囊/卡片、按钮 PendingIntent |
+| `notification/LiveUpdateSnapshot.kt` | 通知内容快照（真实握姿 + 支持状态），不含 View 依赖 |
+| `notification/LiveUpdateReceiver.kt` | 卡片按钮广播接收端（重新检测 / 刷新状态 / **被划掉**），`exported="false"` |
+| `notification/LiveUpdateSupport.kt` | 可用性判定（`MIN_SDK_FOR_LIVE_UPDATE = 36`），供设置页置灰与控制器短路共用 |
+| `notification/GripDistribution.kt` | 近期握姿比例统计（滑动窗口，未识别不计入），驱动卡片比例条 |
+
+官方硬性要求（缺一则不提升为实况通知）：样式 ∈ {Standard, BigTextStyle, CallStyle, ProgressStyle, MetricStyle}；
+manifest 声明 `POST_PROMOTED_NOTIFICATIONS`；请求提升；ongoing；有 contentTitle；无自定义 RemoteViews；
+非分组 summary；未 setColorized(true)；渠道 importance ≠ IMPORTANCE_MIN。
+
+官方文档（<https://developer.android.com/develop/ui/compose/notifications/live-update>）要点与本工程对应：
+
+| 官方要求 | 本工程实现 |
+|---|---|
+| 胶囊用 `setShortCriticalText` 传状态信息 | 短文案：左侧/右侧/两侧/未握持/未识别/错误（en: Left/Right/Both/None/Unknown/Error） |
+| 胶囊宽上限 96dp；**文本 <7 字符才保证全显** | 英文最长 `Unknown` 恰为 7 字符（边界值，96dp 内可能截断）→ 真机需确认；如截断则改用更短词 |
+| 卡片用 `ProgressStyle` 的 segments 表达不同类别 + trackerIcon | 5 个 segment = 5 种握姿的近期占比；trackerIcon = `ic_live_tracker`（预留图标） |
+| **用户划掉后不要重新发布**（`setDeleteIntent` 检测） | `ACTION_DISMISSED` 广播 → `dismissedByUser` → 停止发布，用户重新打开应用才恢复 |
+| `canPostPromotedNotifications()` 检测用户是否禁用 | 设置页显示「前往系统设置开启实况通知」入口 |
+| 跳系统设置的 action | 文档写 `Settings.ACTION_MANAGE_APP_PROMOTED_NOTIFICATIONS`，**但该常量在 API 37 SDK 中已不存在**，实际可用名是 `Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS`（since=36）→ 本工程用后者 |
+| 被提升的通知卡片「默认展开、不可折叠」 | 系统行为，无需干预 |
+
+⚠️ **版本兼容（易踩坑）**：`Notification.Builder.setRequestPromotedOngoing` 是 **API 36.1** 才有的方法，
+在 36.0 上直接调用会抛 `NoSuchMethodError`。因此**必须用 `NotificationCompat.Builder.setRequestPromotedOngoing()`**——
+androidx 内部统一走 extras 键 `android.requestPromotedOngoing`，36.0 / 36.1+ 行为一致（`setShortCriticalText` 同理）。
+这要求 `androidx.core` ≥ 1.17（当前 1.19.1）。
+
+形态与展开规则（对应需求）：
+
+- **胶囊**：左侧 smallIcon，右侧 `shortCriticalText` = 左侧/右侧/两侧/未握持/未识别/错误（en: Left/Right/Both/None/Unknown/Error）。
+- **卡片**：正文 = 完整握持状态（左手握持/右手握持/双手握持/未握持/未识别）；异常时挂「重新检测 + 查看详细」；
+  「AI 随心握未开启」（错误码 2）时挂三按钮：打开设置 / 刷新状态 / 查看详细。
+- **胶囊态遇错误** → 更新通知时**重置提醒状态**（`setOnlyAlertOnce(false)`），卡片带错误详情展开；
+  **本来就是错误态** → 回到胶囊态**不展开**、不重复提醒（`LiveUpdateController.lastPublishedWasError` 记录）。
+- **只跟随真实握姿**：`AIFreegripApp` 只在 repository 的真实回调里调 `publishLiveUpdate()`；
+  模拟器只写 `uiState.simulatedGrip`，完全不参与通知内容。
+- **卡片比例条**：`ProgressStyle` 的 5 个 segment = 左手/右手/双手/未握持/未识别 的近期占比
+  （`GripDistribution` 滑动窗口统计，**未识别不计入**——它是「读不到」而非一种握姿）；trackerIcon 用预留的 `ic_live_tracker`。
+- **权限**：`POST_NOTIFICATIONS`（运行时，MainActivity 申请；拒绝则关闭开关，避免显示"已开启"但无通知）
+  + `POST_PROMOTED_NOTIFICATIONS`（非运行时，manifest 声明）。二者仅用于本程序通知功能，不涉及个人信息。
+- **降级预案**：若将来把 minSdk 下调到 36 以下，改 `LiveUpdateSupport.MIN_SDK_FOR_LIVE_UPDATE` 即可——
+  设置页开关自动置灰并呈现为关闭，控制器直接 `cancel()` 不发布。
 
 设计约定：
 

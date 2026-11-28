@@ -12,6 +12,9 @@ import androidx.compose.runtime.setValue
 import org.anjisuan608.hihonor.ai_freegrip.grip.GripState
 import org.anjisuan608.hihonor.ai_freegrip.grip.GripSupportStatus
 import org.anjisuan608.hihonor.ai_freegrip.grip.SmartGripRepository
+import org.anjisuan608.hihonor.ai_freegrip.notification.GripDistribution
+import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateController
+import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateSnapshot
 import org.anjisuan608.hihonor.ai_freegrip.ui.GripUiState
 import org.anjisuan608.hihonor.ai_freegrip.ui.theme.DarkMode
 
@@ -47,30 +50,75 @@ class AIFreegripApp : Application() {
     var oledBlack by mutableStateOf(false)
         private set
 
+    /** 实况通知开关，默认开启（设置页可关）。 */
+    var liveUpdateEnabled by mutableStateOf(true)
+        private set
+
+    /**
+     * 实况通知控制器（通知层的唯一出口）。
+     *
+     * 实况通知**只跟随真实握姿**：由 [SmartGripRepository] 的真实回调驱动，
+     * 模拟器的 [setSimulatedGrip] 完全不参与，避免通知显示演示用的假状态。
+     */
+    private lateinit var liveUpdateController: LiveUpdateController
+
+    /** 近期握持状态比例统计（供实况通知卡片的比例条使用）。 */
+    private val gripDistribution = GripDistribution()
+
     override fun onCreate() {
         super.onCreate()
         gripRepository = SmartGripRepository(applicationContext)
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        liveUpdateController = LiveUpdateController(applicationContext)
 
         // 恢复设置项；脏数据由 DarkMode.fromName 回退「跟随系统」
         darkMode = DarkMode.fromName(prefs.getString(KEY_DARK_MODE, null))
         oledBlack = prefs.getBoolean(KEY_OLED_BLACK, false)
+        liveUpdateEnabled = prefs.getBoolean(KEY_LIVE_UPDATE, true)
 
         // 官方要求：应用启动即查询设备支持状态（Application 创建早于任何界面）
         uiState = uiState.copy(support = gripRepository.querySupportState())
+        publishLiveUpdate()
     }
 
     // ------------------------------------------------------------------
     // 握持监听生命周期（官方 2.4；由 BaseAppActivity 对每个前台界面调用）
     // ------------------------------------------------------------------
 
+    /**
+     * 当前处于前台（onResume）的界面数。
+     *
+     * 用于判定「何时可以解注册」：实况通知关闭时，没有前台界面就应当解注册
+     * （官方建议，避免监听器泄漏）；实况通知开启时则需保持注册，见
+     * [onPauseUnregister]。
+     */
+    private var foregroundActivityCount = 0
+
     /** 前台界面 onResume：设备支持时注册（内部幂等）。 */
     fun onResumeRegister() {
+        foregroundActivityCount++
+        // 用户重新进入应用 → 视为重新关注，恢复被划掉的通知的发布
+        liveUpdateController.resumeAfterDismiss()
         if (uiState.support.canRegister) registerIfPossible()
     }
 
-    /** 前台界面 onPause：解注册，避免监听器泄漏。 */
+    /**
+     * 前台界面 onPause。
+     *
+     * ⚠️ **实况通知开启时保持监听器注册**：实况通知要在应用退到后台时继续显示
+     * 最新握姿（状态栏胶囊/通知卡片都要实时刷新）。若此处照官方建议无条件解注册，
+     * 用户一回到桌面事件源就断了，通知会立刻冻结在旧状态。
+     *
+     * 实况通知关闭时仍按官方建议解注册，避免监听器泄漏。
+     */
     fun onPauseUnregister() {
+        foregroundActivityCount--
+        if (liveUpdateEnabled) return
+        releaseListener()
+    }
+
+    /** 解注册监听器并同步界面状态。 */
+    private fun releaseListener() {
         gripRepository.unregister()
         uiState = uiState.copy(registered = false)
     }
@@ -79,19 +127,99 @@ class AIFreegripApp : Application() {
         val ok = gripRepository.register { grip ->
             // 回调已在 repository 内切到主线程
             uiState = uiState.copy(grip = grip)
+            // 统计近期握姿分布，供实况通知卡片的比例条使用（只记真实握姿）
+            gripDistribution.record(grip)
+            // 实况通知只跟随真实握姿（模拟器不参与）
+            publishLiveUpdate()
         }
         uiState = uiState.copy(
             registered = ok,
             // 注册失败按官方映射为「其他错误」（状态 4），展示对应引导
             support = if (ok) uiState.support else GripSupportStatus.OtherError,
         )
+        publishLiveUpdate()
     }
 
     /** 「尝试重新检测」：重新查询支持状态，若恢复支持则立即补注册。 */
     fun recheckSupport() {
         val status = gripRepository.querySupportState()
         uiState = uiState.copy(support = status, registered = false)
-        if (status.canRegister) registerIfPossible()
+        if (status.canRegister) registerIfPossible() else publishLiveUpdate()
+    }
+
+    /**
+     * 刷新实况通知（通知卡片的「刷新状态」按钮）。
+     *
+     * 重新查询一次支持状态并同步到通知；不重新注册监听（避免与前台监听重复）。
+     */
+    fun refreshLiveUpdate() {
+        val status = gripRepository.querySupportState()
+        uiState = uiState.copy(support = status)
+        publishLiveUpdate()
+    }
+
+    /**
+     * 用户划掉了实况通知。
+     *
+     * 官方要求：用户划掉后不要重新发布（否则每次握姿变化都会把通知弹回来）。
+     * 停止发布，等用户下次主动打开应用时再恢复。
+     */
+    fun onLiveUpdateDismissed() {
+        liveUpdateController.onDismissedByUser()
+    }
+
+    /**
+     * 系统当前是否允许本应用发布实况通知。
+     *
+     * 官方 API `canPostPromotedNotifications()`：用户在系统设置里关闭实况通知后
+     * 返回 false——此时应引导用户去系统设置开启，而不是反复发通知。
+     */
+    fun canPostPromotedNotifications(): Boolean = liveUpdateController.canPostPromoted()
+
+    /**
+     * 打开系统的「实况通知」设置页。
+     *
+     * 官方文档给出的 intent action 是 `Settings.ACTION_MANAGE_APP_PROMOTED_NOTIFICATIONS`，
+     * 但该常量在 API 37 的 SDK 中已更名为
+     * `Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS`（since=36）。
+     * 这里直接用新名（minSdk 36 起可用），避免引用已不存在的旧常量。
+     */
+    fun openPromotedNotificationSettings(context: Context) {
+        runCatching {
+            context.startActivity(
+                Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure { e ->
+            Log.w(TAG, "cannot open promoted notification settings", e)
+            // 个别 ROM 移除该入口时回退到应用通知设置页
+            runCatching {
+                context.startActivity(
+                    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.onFailure { e2 -> Log.w(TAG, "cannot open app notification settings", e2) }
+        }
+    }
+
+    /**
+     * 发布/更新实况通知。
+     *
+     * 开关关闭或未授予通知权限时直接跳过；内容由真实握姿 + 支持状态组成，
+     * **不受模拟器影响**（模拟器只写 [uiState.simulatedGrip]）。
+     */
+    private fun publishLiveUpdate() {
+        if (!liveUpdateEnabled) {
+            liveUpdateController.cancel()
+            return
+        }
+        liveUpdateController.publish(
+            LiveUpdateSnapshot(
+                grip = uiState.grip,
+                support = uiState.support,
+                distribution = gripDistribution.ratios(),
+            )
+        )
     }
 
     /** 模拟器选项（null = 跟随真实传感器）；仅模拟页写入，模拟页演示区消费。 */
@@ -113,6 +241,23 @@ class AIFreegripApp : Application() {
     fun applyOledBlack(enabled: Boolean) {
         oledBlack = enabled
         prefs.edit().putBoolean(KEY_OLED_BLACK, enabled).apply()
+    }
+
+    /**
+     * 实况通知开关：写内存状态 + 落盘，默认开。
+     *
+     * 关闭时立即撤销已发布的实况通知；若此时没有任何前台界面（开关在后台被改，
+     * 或进程刚启动即关闭），还要解注册监听器——否则监听器会一直挂着。
+     */
+    fun applyLiveUpdateEnabled(enabled: Boolean) {
+        liveUpdateEnabled = enabled
+        prefs.edit().putBoolean(KEY_LIVE_UPDATE, enabled).apply()
+        if (enabled) {
+            publishLiveUpdate()
+        } else {
+            liveUpdateController.cancel()
+            if (foregroundActivityCount <= 0) releaseListener()
+        }
     }
 
     /**
@@ -143,7 +288,7 @@ class AIFreegripApp : Application() {
     }
 
     /**
-     * 打开 Android 原生「应用语言」页（`ACTION_APP_LOCALE_SETTINGS`，API 33+，本项目 minSdk 34）。
+     * 打开 Android 原生「应用语言」页（`ACTION_APP_LOCALE_SETTINGS`，API 33+，本项目 minSdk 36）。
      * 该 action 不需要任何权限；个别 ROM 移除入口时回退到本应用的详情页
      * （`ACTION_APPLICATION_DETAILS_SETTINGS`），用户仍可在系统页中管理语言/权限。
      */
@@ -168,5 +313,6 @@ class AIFreegripApp : Application() {
         const val PREFS_NAME = "app_settings"
         const val KEY_DARK_MODE = "dark_mode"
         const val KEY_OLED_BLACK = "oled_black"
+        const val KEY_LIVE_UPDATE = "live_update"
     }
 }

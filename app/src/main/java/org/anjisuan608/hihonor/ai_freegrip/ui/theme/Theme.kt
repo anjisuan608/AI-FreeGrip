@@ -1,7 +1,6 @@
 package org.anjisuan608.hihonor.ai_freegrip.ui.theme
 
 import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +69,8 @@ fun AIFreegripTheme(
     content: @Composable () -> Unit
 ) {
     val baseScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        // 动态取色需 API 31+；本工程 minSdk 36，恒可用，无需版本判断
+        dynamicColor -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }

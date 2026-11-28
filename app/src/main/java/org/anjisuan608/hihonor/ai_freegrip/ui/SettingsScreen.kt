@@ -76,10 +76,11 @@ private val UnfoldMore = materialIcon(name = "Filled.UnfoldMore") {
 }
 
 /**
- * 设置页（底部第三 tab），三部分：
+ * 设置页（底部第三 tab），四部分：
  * 1. 显示——主题模式（下拉菜单三选一，默认跟随系统）+ OLED 纯黑开关；
- * 2. 语言——跳 Android 原生「应用语言」页（`Settings.ACTION_APP_LOCALE_SETTINGS`）；
- * 3. 关于——入口项，点开后进入关于子页面（由 MainActivity 叠加展示）。
+ * 2. 通知——实况通知开关（默认开；系统不支持时置灰并呈��为关闭）；
+ * 3. 语言——跳 Android 原生「应用语言」页（`Settings.ACTION_APP_LOCALE_SETTINGS`）；
+ * 4. 关于——入口项，点开后进入关于子页面（由 MainActivity 叠加展示）。
  *
  * 设置值由 MainActivity 持有并持久化，本组件只负责展示与回调。
  */
@@ -108,8 +109,13 @@ private class EndAlignedMenuPositionProvider : PopupPositionProvider {
 fun SettingsScreen(
     darkMode: DarkMode,
     oledBlack: Boolean,
+    liveUpdateEnabled: Boolean,
+    liveUpdateSupported: Boolean,
+    liveUpdateBlockedBySystem: Boolean,
     onDarkModeChange: (DarkMode) -> Unit,
     onOledBlackChange: (Boolean) -> Unit,
+    onLiveUpdateChange: (Boolean) -> Unit,
+    onOpenLiveUpdateSettings: () -> Unit,
     onOpenLanguageSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -227,6 +233,67 @@ fun SettingsScreen(
             }
         }
 
+        // ---- 通知 ----
+        SectionTitle(stringResource(R.string.settings_section_notifications))
+        Card(modifier = Modifier.fillMaxWidth(), border = oledModuleBorder()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_live_update_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                        // 不支持时置灰（且开关关闭），提示用户该功能已屏蔽
+                        color = if (liveUpdateSupported) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    Text(
+                        text = stringResource(
+                            when {
+                                !liveUpdateSupported -> R.string.settings_live_update_unavailable
+                                liveUpdateBlockedBySystem ->
+                                    R.string.settings_live_update_blocked
+                                else -> R.string.settings_live_update_desc
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = liveUpdateSupported && liveUpdateEnabled,
+                    onCheckedChange = onLiveUpdateChange,
+                    enabled = liveUpdateSupported,
+                )
+            }
+
+            // 系统里被禁用（未授予通知权限 / 用户关闭了实况通知）→ 给一个直达入口
+            if (liveUpdateSupported && liveUpdateBlockedBySystem) {
+                HorizontalDivider()
+                Text(
+                    text = stringResource(R.string.settings_live_update_open_system_settings),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenLiveUpdateSettings)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                )
+            }
+        }
+
         // ---- 语言 ----
         SectionTitle(stringResource(R.string.settings_section_language))
         OutlinedCard(
@@ -289,8 +356,13 @@ private fun SettingsScreenSystemPreview() {
         SettingsScreen(
             darkMode = DarkMode.System,
             oledBlack = false,
+            liveUpdateEnabled = true,
+            liveUpdateSupported = true,
+            liveUpdateBlockedBySystem = false,
             onDarkModeChange = {},
             onOledBlackChange = {},
+            onLiveUpdateChange = {},
+            onOpenLiveUpdateSettings = {},
             onOpenLanguageSettings = {},
             onOpenAbout = {},
         )
@@ -304,8 +376,53 @@ private fun SettingsScreenDarkPreview() {
         SettingsScreen(
             darkMode = DarkMode.Dark,
             oledBlack = true,
+            liveUpdateEnabled = true,
+            liveUpdateSupported = true,
+            liveUpdateBlockedBySystem = false,
             onDarkModeChange = {},
             onOledBlackChange = {},
+            onLiveUpdateChange = {},
+            onOpenLiveUpdateSettings = {},
+            onOpenLanguageSettings = {},
+            onOpenAbout = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "设置页 · 实况通知不支持（置灰）")
+@Composable
+private fun SettingsScreenLiveUpdateUnsupportedPreview() {
+    AIFreegripTheme {
+        SettingsScreen(
+            darkMode = DarkMode.System,
+            oledBlack = false,
+            liveUpdateEnabled = true,
+            liveUpdateSupported = false,
+            liveUpdateBlockedBySystem = false,
+            onDarkModeChange = {},
+            onOledBlackChange = {},
+            onLiveUpdateChange = {},
+            onOpenLiveUpdateSettings = {},
+            onOpenLanguageSettings = {},
+            onOpenAbout = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "设置页 · 实况通知被系统禁用")
+@Composable
+private fun SettingsScreenLiveUpdateBlockedPreview() {
+    AIFreegripTheme {
+        SettingsScreen(
+            darkMode = DarkMode.System,
+            oledBlack = false,
+            liveUpdateEnabled = true,
+            liveUpdateSupported = true,
+            liveUpdateBlockedBySystem = true,
+            onDarkModeChange = {},
+            onOledBlackChange = {},
+            onLiveUpdateChange = {},
+            onOpenLiveUpdateSettings = {},
             onOpenLanguageSettings = {},
             onOpenAbout = {},
         )
