@@ -25,6 +25,9 @@ abstract class BaseAppActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         app.onResumeRegister()
+        // 前台服务只能在有界面可见时启动（Android 12+ 禁止后台启动 FGS）；
+        // 它保证退到桌面/锁屏后进程不被回收、传感器事件持续投递。
+        app.startLiveUpdateService(this)
     }
 
     override fun onPause() {

@@ -120,6 +120,14 @@ SDK 源码（AAR 内 sources jar）实测行为，影响测试预期（**1.0.0.3
 > 而实况通知的语义恰恰要求后台持续采集）。实测：若无条件解注册，用户一回到桌面
 > 事件源即断开，通知立刻冻结在旧状态。
 > 实况通知**关闭**时仍严格按官方建议在 `onPause` 解注册，不泄漏监听器。
+>
+> ⚠️ **仅保持注册仍不够，必须配前台服务**：官方 Sensors 文档明确
+> 「传感器事件应在前台或作为前台服务的一部分获取」——**后台应用会被系统冻结传感器事件投递**，
+> 进程也可能被回收。实测现象：退到桌面/锁屏后通知停在旧值；解锁后仍有概率不响应
+> （进程已死需重新注册，而用户可能没再打开应用）。
+> 解法：`notification/LiveUpdateService`（前台服务，`specialUse` 类型）持有监听，
+> `START_STICKY` 让进程被回收后系统重建服务并重新注册（详见该类注释）。
+> 它复用**同一条**实况通知作为 `startForeground` 的常驻通知，不额外产生第二条通知。
 
 ---
 
@@ -135,7 +143,18 @@ SDK 源码（AAR 内 sources jar）实测行为，影响测试预期（**1.0.0.3
    - SDK 隐私声明链接：**不涉及**
 2. **不收集个人信息**：获得用户同意前（本演示程序为纯本地握姿 → UI 适配，全程不收集、不上报任何个人信息），不得收集最终用户个人信息。
 3. **不自启动/关联启动**：非服务所必需不得自启动或关联启动；本演示程序不得实现任何自启动逻辑。
-4. **不新增权限**：SDK「所需权限：不涉及」。除非官方文档更新，**不要**在 `AndroidManifest.xml` 增加任何 `<uses-permission>`；状态 3 提到的「设备动作与方向」是系统侧权限管理入口，非 manifest 声明项。
+4. **不新增权限**：**SDK 集成层面**「所需权限：不涉及」——除非官方文档更新，**不要**为了调用
+   SmartGrip SDK 而在 `AndroidManifest.xml` 增加任何 `<uses-permission>`；状态 3 提到的
+   「设备动作与方向」是系统侧权限管理入口，非 manifest 声明项。
+   ⚠️ **但应用自身功能（如实况通知）所需的权限不在此红线范围内**，需满足：
+   (a) 有官方文档依据；(b) 在「关于」页合规说明中披露；(c) 不涉及个人信息收集。
+   当前已声明的 4 个权限均属此类：
+   - `POST_NOTIFICATIONS`（运行时，用户可拒绝）：发通知的前提；
+   - `POST_PROMOTED_NOTIFICATIONS`（非运行时）：**官方实况通知文档硬性要求**，
+     否则系统不把通知提升为实况通知；
+   - `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`：官方 Sensors 文档要求
+     传感器事件须在前台或前台服务中获取，否则后台/锁屏时事件被冻结（实况通知会停更）。
+   以上均**不收集、不上传任何个人信息**。
 5. **使用最新版 SDK**：版本升级时及时更新（当前 1.0.0.302）。
 6. **HONOR 品牌标识**：应用图标使用 HONOR 官方标识（由本地 `tmp/brand/hn-lg.svg` 派生），属第三方演示程序使用他人注册商标——
    **必须在「关于」页与 README 明示「非荣耀官方应用、标识仅作演示用途、不表示任何官方授权或背书」**（文案 key：`about_section_trademark` / `about_trademark_notice`，6 份 strings 同步）。
@@ -237,6 +256,7 @@ Android 16 / API 36 的 promoted ongoing 通知，两种形态：**胶囊**（�
 | `notification/LiveUpdateSnapshot.kt` | 通知内容快照（真实握姿 + 支持状态），不含 View 依赖 |
 | `notification/LiveUpdateReceiver.kt` | 卡片按钮广播接收端（重新检测 / 刷新状态 / **被划掉**），`exported="false"` |
 | `notification/LiveUpdateSupport.kt` | 可用性判定（`MIN_SDK_FOR_LIVE_UPDATE = 36`），供设置页置灰与控制器短路共用 |
+| `notification/LiveUpdateService.kt` | 前台服务（`specialUse` 类型）：后台/锁屏期间维持监听与进程存活，复用同一条实况通知作常驻通知 |
 
 官方硬性要求（缺一则不提升为实况通知）：样式 ∈ {Standard, BigTextStyle, CallStyle, ProgressStyle, MetricStyle}；
 manifest 声明 `POST_PROMOTED_NOTIFICATIONS`；请求提升；ongoing；有 contentTitle；无自定义 RemoteViews；
@@ -268,6 +288,9 @@ androidx 内部统一走 extras 键 `android.requestPromotedOngoing`，36.0 / 36
   **本来就是错误态** → 回到胶囊态**不展开**、不重复提醒（`LiveUpdateController.lastPublishedWasError` 记录）。
 - **只跟随真实握姿**：`AIFreegripApp` 只在 repository 的真实回调里调 `publishLiveUpdate()`；
   模拟器只写 `uiState.simulatedGrip`，完全不参与通知内容。
+- **用户划掉 vs 前台服务**：官方要求「划掉后不要重新发布」，但前台服务继续运行会让系统
+  把常驻通知重新贴回。故 `ACTION_DISMISSED` 广播里**一并停止前台服务**，
+  让「划掉」真正生效；用户下次打开应用（`onResume`）会重新启动服务并恢复发布。
 - **卡片进度条**：`Notification.ProgressStyle` 的**不定（indeterminate）模式**
   （`setProgressIndeterminate(true)` + `setStyledByProgress(false)`），表示这项实时活动持续进行中——
   语义对应 MD3 的 `LinearProgressIndicator(progress = null)`。
@@ -277,7 +300,9 @@ androidx 内部统一走 extras 键 `android.requestPromotedOngoing`，36.0 / 36
   **全部被忽略**，故不需要握姿比例统计（原 `GripDistribution` 已删除）与 tracker 图标
   （`ic_live_tracker` 保留为预留素材，当前未接线）。
 - **权限**：`POST_NOTIFICATIONS`（运行时，MainActivity 申请；拒绝则关闭开关，避免显示"已开启"但无通知）
-  + `POST_PROMOTED_NOTIFICATIONS`（非运行时，manifest 声明）。二者仅用于本程序通知功能，不涉及个人信息。
+  + `POST_PROMOTED_NOTIFICATIONS`（非运行时，manifest 声明）
+  + `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE`（前台服务，见 2.4 的例外说明）。
+  以上均仅用于本程序通知功能，不涉及个人信息。
 - **降级预案**：若将来把 minSdk 下调到 36 以下，改 `LiveUpdateSupport.MIN_SDK_FOR_LIVE_UPDATE` 即可——
   设置页开关自动置灰并呈现为关闭，控制器直接 `cancel()` 不发布。
 

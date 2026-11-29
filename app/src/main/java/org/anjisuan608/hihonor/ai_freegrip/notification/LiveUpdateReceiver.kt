@@ -34,9 +34,12 @@ class LiveUpdateReceiver : BroadcastReceiver() {
             }
 
             LiveUpdateController.ACTION_DISMISSED -> {
-                // 官方要求：用户划掉实况通知后不要再发回来
+                // 官方要求：用户划掉实况通知后不要再发回来。
+                // 前台服务若继续运行，系统会把常驻通知重新贴回——故一并停止服务，
+                // 让「划掉」真正生效，直到用户下次主动打开应用。
                 Log.i(TAG, "live update dismissed by user")
                 app.onLiveUpdateDismissed()
+                LiveUpdateService.stop(context)
             }
 
             else -> Log.w(TAG, "unknown action: ${intent.action}")

@@ -35,10 +35,25 @@ import org.anjisuan608.hihonor.ai_freegrip.grip.GripState
  * `android.requestPromotedOngoing`，36.0 / 36.1+ 行为一致。同理 `setShortCriticalText`
  * 在 36+ 走平台实现，低于 36 走 extras 键。
  */
-class LiveUpdateController(private val context: Context) {
+class LiveUpdateController(
+    private val context: Context,
+    /**
+     * 当前状态提供者（由 [AIFreegripApp] 注入）。
+     *
+     * 前台服务需要在**没有界面**的情况下构建一条常驻通知（`startForeground` 要求），
+     * 因此不能只靠 `publish()` 的入参——需要能随时读取当前握姿与支持状态。
+     */
+    private val stateProvider: () -> LiveUpdateSnapshot,
+) {
 
     private val manager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    /** 当前握姿（供前台服务构建通知时读取）。 */
+    private val currentGrip get() = stateProvider().grip
+
+    /** 当前支持状态（供前台服务构建通知时读取）。 */
+    private val currentSupport get() = stateProvider().support
 
     /**
      * 上一次发布时是否处于错误态。
@@ -104,6 +119,21 @@ class LiveUpdateController(private val context: Context) {
         manager.cancel(NOTIFICATION_ID)
         lastPublishedWasError = false
         dismissedByUser = false
+    }
+
+    /**
+     * 构建当前状态的实况通知（不发布）。
+     *
+     * 供 [LiveUpdateService] 的 `startForeground` 使用——前台服务必须挂一条常驻通知，
+     * 这里复用实况通知本身，避免额外产生第二条通知。
+     */
+    fun buildCurrentNotification(): Notification? {
+        if (!LiveUpdateSupport.isSupported) return null
+        val snapshot = LiveUpdateSnapshot(
+            grip = currentGrip,
+            support = currentSupport,
+        )
+        return buildNotification(snapshot, justEnteredError = false)
     }
 
     /**

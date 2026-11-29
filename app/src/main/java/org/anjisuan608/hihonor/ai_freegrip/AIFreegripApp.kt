@@ -1,6 +1,7 @@
 package org.anjisuan608.hihonor.ai_freegrip
 
 import android.app.Application
+import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -13,7 +14,9 @@ import org.anjisuan608.hihonor.ai_freegrip.grip.GripState
 import org.anjisuan608.hihonor.ai_freegrip.grip.GripSupportStatus
 import org.anjisuan608.hihonor.ai_freegrip.grip.SmartGripRepository
 import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateController
+import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateService
 import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateSnapshot
+import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateSupport
 import org.anjisuan608.hihonor.ai_freegrip.ui.GripUiState
 import org.anjisuan608.hihonor.ai_freegrip.ui.theme.DarkMode
 
@@ -65,7 +68,7 @@ class AIFreegripApp : Application() {
         super.onCreate()
         gripRepository = SmartGripRepository(applicationContext)
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        liveUpdateController = LiveUpdateController(applicationContext)
+        liveUpdateController = LiveUpdateController(applicationContext) { currentSnapshot() }
 
         // 恢复设置项；脏数据由 DarkMode.fromName 回退「跟随系统」
         darkMode = DarkMode.fromName(prefs.getString(KEY_DARK_MODE, null))
@@ -75,6 +78,63 @@ class AIFreegripApp : Application() {
         // 官方要求：应用启动即查询设备支持状态（Application 创建早于任何界面）
         uiState = uiState.copy(support = gripRepository.querySupportState())
         publishLiveUpdate()
+    }
+
+    /** 当前实况通知快照（供通知控制器与前台服务读取当前状态）。 */
+    private fun currentSnapshot(): LiveUpdateSnapshot =
+        LiveUpdateSnapshot(grip = uiState.grip, support = uiState.support)
+
+    /**
+     * 构建当前状态的实况通知（供前台服务 `startForeground` 使用）。
+     *
+     * 返回 null 表示当前不应有常驻通知（设备不支持 / 开关关闭）。
+     */
+    fun currentLiveUpdateNotification(): Notification? {
+        if (!liveUpdateEnabled || !LiveUpdateSupport.isSupported) return null
+        return liveUpdateController.buildCurrentNotification()
+    }
+
+    /**
+     * 确保握持监听器已注册（幂等）。
+     *
+     * 前台服务在进程被系统回收后重建时需要重新注册——此时没有任何 Activity 的
+     * `onResume` 会触发，所以必须由服务自己保证监听存在。
+     *
+     * 同时**重新查询一次支持状态**：进程重启后 `uiState.support` 是重新查过的，
+     * 但若上次查到的状态是「不支持/错误」而此刻设备条件已变化（如用户刚在系统设置里
+     * 开启了 AI 随心握），这里重新查询能让服务自愈，不必等用户回到应用。
+     */
+    fun ensureLiveUpdateListenerRegistered() {
+        val status = gripRepository.querySupportState()
+        if (status != uiState.support) {
+            uiState = uiState.copy(support = status)
+        }
+        if (!status.canRegister) {
+            publishLiveUpdate()
+            return
+        }
+        if (gripRepository.isRegistered) return
+        registerIfPossible()
+    }
+
+    /**
+     * 启动实况通知前台服务。
+     *
+     * 后台/锁屏期间系统会冻结传感器事件投递，前台服务是让握持状态持续更新的唯一途径
+     * （官方 Sensors 文档：传感器事件应在前台或前台服务中获取）。
+     *
+     * ⚠️ Android 12+ 禁止从后台启动前台服务，故只能在**有界面可见时**调用。
+     */
+    fun startLiveUpdateService(context: Context) {
+        if (!liveUpdateEnabled || !LiveUpdateSupport.isSupported) return
+        runCatching { LiveUpdateService.start(context) }
+            .onFailure { e -> Log.w(TAG, "cannot start live update service", e) }
+    }
+
+    /** 停止实况通知前台服务（用户关闭开关时调用）。 */
+    fun stopLiveUpdateService(context: Context) {
+        runCatching { LiveUpdateService.stop(context) }
+            .onFailure { e -> Log.w(TAG, "cannot stop live update service", e) }
     }
 
     // ------------------------------------------------------------------
@@ -119,6 +179,16 @@ class AIFreegripApp : Application() {
         uiState = uiState.copy(registered = false)
     }
 
+    /**
+     * 注册握持监听器。
+     *
+     * [SmartGripRepository.register] 本身幂等（已注册时只更新回调并返回 true），
+     * 因此前台界面与 [LiveUpdateService] 可以共用同一个监听器实例，不会重复注册。
+     *
+     * - 实况通知**开启**：监听在后台保持存活（[onPauseUnregister] 不解注册），
+     *   由前台服务保证进程不被回收、传感器事件持续投递；
+     * - 实况通知**关闭**：严格按官方 2.4 在 onResume 注册、onPause 解注册。
+     */
     private fun registerIfPossible() {
         val ok = gripRepository.register { grip ->
             // 回调已在 repository 内切到主线程
@@ -236,8 +306,8 @@ class AIFreegripApp : Application() {
     /**
      * 实况通知开关：写内存状态 + 落盘，默认开。
      *
-     * 关闭时立即撤销已发布的实况通知；若此时没有任何前台界面（开关在后台被改，
-     * 或进程刚启动即关闭），还要解注册监听器——否则监听器会一直挂着。
+     * 关闭时立即撤销已发布的实况通知并停止前台服务；若此时没有任何前台界面
+     * （开关在后台被改，或进程刚启动即关闭），还要解注册监听器——否则监听器会一直挂着。
      */
     fun applyLiveUpdateEnabled(enabled: Boolean) {
         liveUpdateEnabled = enabled
@@ -246,6 +316,7 @@ class AIFreegripApp : Application() {
             publishLiveUpdate()
         } else {
             liveUpdateController.cancel()
+            stopLiveUpdateService(this)
             if (foregroundActivityCount <= 0) releaseListener()
         }
     }

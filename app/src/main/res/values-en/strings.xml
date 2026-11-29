@@ -114,7 +114,7 @@
     <string name="label_privacy_link">SDK privacy policy link</string>
     <string name="value_not_involved">Not involved</string>
     <string name="compliance_sdk_version">Current SDK version: com.hihonor.mcs:smartgripkit 1.0.0.302</string>
-    <string name="compliance_note">Note: this demo maps grip poses to layout changes entirely on device. It does not collect or upload any personal information and implements no auto-start or associated-start behavior. The live update feature requests the notification permission (POST_NOTIFICATIONS), used solely to show the current grip state in the status bar; no personal information is involved.</string>
+    <string name="compliance_note">Note: this demo maps grip poses to layout changes entirely on device. It does not collect or upload any personal information and implements no auto-start or associated-start behavior. The live update feature requests the notification permission (POST_NOTIFICATIONS) and a foreground service permission, used solely to keep showing the current grip state in the status bar; no personal information is involved.</string>
     <!-- Trademark and disclaimer: this is a third-party demo, the HONOR mark is for demonstration only -->
     <string name="about_section_trademark">Trademark and disclaimer</string>
     <string name="about_trademark_notice">This app is a third-party demo developed by an individual developer, not an official HONOR app. The HONOR logo and related trademarks belong to HONOR Terminal Co., Ltd.; they appear here solely to demonstrate the AI FreeGrip capability and imply no authorization, partnership or endorsement. Please refer to official HONOR channels for related products and services.</string>
@@ -136,8 +136,8 @@
     <string name="live_action_open_settings">Settings</string>
     <!-- Settings · Notifications -->
     <string name="settings_section_notifications">Notifications</string>
-    <string name="settings_live_update_title">Live update</string>
-    <string name="settings_live_update_desc">Shows the current grip state as a status bar chip; expands into a card with actions when something goes wrong.</string>
+    <string name="settings_live_update_title">Live update (experimental)</string>
+    <string name="settings_live_update_desc">Shows the current grip state as a status bar chip; expands into a card with actions when something goes wrong. Note: the status in the live update may not refresh in time.</string>
     <string name="settings_live_update_unavailable">Live updates are not supported on this system version and stay disabled.</string>
     <string name="settings_live_update_blocked">The system does not allow this app to post notifications, or live updates are turned off in system settings.</string>
     <string name="settings_live_update_open_system_settings">Open system settings to enable live updates</string>

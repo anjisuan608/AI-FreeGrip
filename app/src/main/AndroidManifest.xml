@@ -13,6 +13,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
+    <!--
+      前台服务权限：实况通知要在退到桌面/锁屏后仍持续刷新握持状态。
+      官方 Sensors 文档明确：传感器事件应在前台或作为前台服务的一部分获取——
+      后台应用会被系统冻结传感器事件投递，表现为通知停在旧值、解锁后仍不响应。
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <!-- 状态共享容器：uiState/主题/握持监听/偏好 的唯一持有方 -->
     <application
         android:name=".AIFreegripApp"
@@ -80,6 +88,19 @@
         <receiver
             android:name=".notification.LiveUpdateReceiver"
             android:exported="false" />
+
+        <!--
+          实况通知的前台服务：保证退到桌面/锁屏后进程不被回收、握持事件持续投递。
+          类型用 specialUse——握持检测是本程序自有的、无法归入其他既有 FGS 类型的能力。
+        -->
+        <service
+            android:name=".notification.LiveUpdateService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="持续采集机身握持姿态（AI 随心握）以驱动状态栏实况通知的实时更新" />
+        </service>
     </application>
 
 </manifest>

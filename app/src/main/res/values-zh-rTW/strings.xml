@@ -114,7 +114,7 @@
     <string name="label_privacy_link">SDK 隱私權聲明連結</string>
     <string name="value_not_involved">不涉及</string>
     <string name="compliance_sdk_version">目前 SDK 版本：com.hihonor.mcs:smartgripkit 1.0.0.302</string>
-    <string name="compliance_note">說明：本示範程式僅在本地把握姿映射為佈局變化，不收集、不上傳任何個人資訊，也未實作自動啟動/關聯啟動。即時通知功能會申請通知權限（POST_NOTIFICATIONS），僅用於在狀態列顯示目前握持狀態，不涉及個人資訊。</string>
+    <string name="compliance_note">說明：本示範程式僅在本地把握姿映射為佈局變化，不收集、不上傳任何個人資訊，也未實作自動啟動/關聯啟動。即時通知功能會申請通知權限（POST_NOTIFICATIONS）與前景服務權限，僅用於在狀態列持續顯示目前握持狀態，不涉及個人資訊。</string>
     <!-- 商標與免責聲明：本程式為第三方示範程式，HONOR 標識僅作示範用途 -->
     <string name="about_section_trademark">商標與免責聲明</string>
     <string name="about_trademark_notice">本應用程式為第三方開發者開發的示範程式，非榮耀官方應用程式。HONOR 標識及相關商標歸榮耀終端股份有限公司所有，此處僅用於示範 AI 隨心握能力，不表示任何官方授權、合作或背書。相關產品與服務以榮耀官方渠道為準。</string>
@@ -136,8 +136,8 @@
     <string name="live_action_open_settings">開啟設定</string>
     <!-- 設定頁 · 通知 -->
     <string name="settings_section_notifications">通知</string>
-    <string name="settings_live_update_title">即時通知</string>
-    <string name="settings_live_update_desc">在狀態列以膠囊形式即時顯示目前握持狀態；出現異常時展開為卡片並提供處理入口。</string>
+    <string name="settings_live_update_title">即時通知（實驗性）</string>
+    <string name="settings_live_update_desc">在狀態列以膠囊形式即時顯示目前握持狀態；出現異常時展開為卡片並提供處理入口。註：即時通知中的狀態可能更新不及時。</string>
     <string name="settings_live_update_unavailable">目前系統版本不支援即時通知，該功能已停用。</string>
     <string name="settings_live_update_blocked">系統未允許本應用程式傳送通知，或已在系統設定中關閉即時通知。</string>
     <string name="settings_live_update_open_system_settings">前往系統設定開啟即時通知</string>
