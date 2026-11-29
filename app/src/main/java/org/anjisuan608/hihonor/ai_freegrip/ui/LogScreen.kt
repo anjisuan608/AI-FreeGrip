@@ -21,8 +21,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.materialIcon
-import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -40,10 +38,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.anjisuan608.hihonor.ai_freegrip.R
@@ -53,62 +53,24 @@ import org.anjisuan608.hihonor.ai_freegrip.log.LogRepository
 import org.anjisuan608.hihonor.ai_freegrip.ui.theme.AIFreegripTheme
 
 /**
- * MD3 `file_download`（导出）。
+ * 导出按钮图标：Material `file_download`（filled）。
  *
- * material-icons-core 不含该图标（该库只收录 56 个常用图标），
- * 按 Material 官方路径用 materialIcon/materialPath 自绘，
- * 避免为一个图标引入 material-icons-extended 全集。
+ * 用 drawable（`ic_log_export.xml`，24dp，MD3 官网 SVG 路径）：
+ * `material-icons-core` 不含该图标（只收录约 50 个常用图标），
+ * 代码内 `materialIcon/materialPath` 手写路径观感与 MD3 图标不一致；
+ * drawable 与项目内其它自绘矢量图标（shortcut 图标等）保持同一来源。
+ * 颜色为 MD3 默认 `#e3e3e3`，Compose Icon 默认 tint 会覆盖为当前色方案。
  */
-private val FileDownloadIcon = materialIcon(name = "Filled.FileDownload") {
-    materialPath {
-        moveTo(19f, 9f)
-        horizontalLineTo(5f)
-        verticalLineTo(9f)
-        horizontalLineTo(5f)
-        // 箭头与竖线
-        moveTo(12f, 3f)
-        verticalLineTo(15f)
-        horizontalLineTo(10f)
-        verticalLineTo(3f)
-        close()
-        // 托盘
-        moveTo(5f, 16f)
-        verticalLineTo(19f)
-        horizontalLineTo(19f)
-        verticalLineTo(16f)
-        close()
-    }
-}
+@Composable
+private fun ExportIcon() = painterResource(R.drawable.ic_log_export)
 
 /**
- * MD3 `content_copy`（复制）。
+ * 复制按钮图标：Material `content_copy`（filled）。
  *
- * 同 [FileDownloadIcon]：material-icons-core 不含该图标，按官方路径自绘。
+ * 同 [ExportIcon]，用 drawable `ic_log_copy.xml`（MD3 官网 SVG 路径）。
  */
-private val ContentCopyIcon = materialIcon(name = "Filled.ContentCopy") {
-    materialPath {
-        // 后层方框（偏移）
-        moveTo(16f, 1f)
-        horizontalLineTo(4f)
-        verticalLineTo(1f)
-        horizontalLineTo(4f)
-        close()
-        moveTo(17f, 4f)
-        verticalLineTo(22f)
-        horizontalLineTo(17f)
-        close()
-        // 前层方框
-        moveTo(8f, 5f)
-        horizontalLineTo(2f)
-        verticalLineTo(19f)
-        horizontalLineTo(8f)
-        close()
-        moveTo(12f, 8f)
-        verticalLineTo(21f)
-        horizontalLineTo(12f)
-        close()
-    }
-}
+@Composable
+private fun CopyIcon() = painterResource(R.drawable.ic_log_copy)
 
 /**
  * 日志页：应用内运行日志的查看、筛选与导出。
@@ -267,7 +229,7 @@ fun LogScreen(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    imageVector = FileDownloadIcon,
+                    painter = ExportIcon(),
                     contentDescription = null,
                     modifier = Modifier.width(18.dp),
                 )
@@ -279,7 +241,7 @@ fun LogScreen(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    imageVector = ContentCopyIcon,
+                    painter = CopyIcon(),
                     contentDescription = null,
                     modifier = Modifier.width(18.dp),
                 )
@@ -346,7 +308,7 @@ private fun LogRow(entry: LogEntry) {
             fontFamily = FontFamily.Monospace,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.width(44.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            textAlign = TextAlign.End,
         )
         // 级别标记
         Box(

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material `file_download`（filled），24dp。
+     颜色固定为 #e3e3e3（MD3 官网图标色），运行时由 Compose 主题 tint 覆盖为
+     当前色方案；此处不写死 @android:color/black 以免在 OLED 纯黑模式下
+     图标与背景融为一体。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFe3e3e3"
+        android:pathData="M12,12ZM5.05,22.38l-1.4,-1.43L6.6,18H4.35V16H10v5.65H8V19.43L5.05,22.38ZM12,22V20h6V9H13V4H6V14H4V4Q4,3.17 4.59,2.59T6,2h8l6,6V20q0,0.82-0.59,1.41T18,22H12Z" />
+</vector>

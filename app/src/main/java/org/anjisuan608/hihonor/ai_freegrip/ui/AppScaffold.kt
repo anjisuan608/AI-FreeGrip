@@ -17,8 +17,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.anjisuan608.hihonor.ai_freegrip.R
 import org.anjisuan608.hihonor.ai_freegrip.ui.theme.LocalOledActive
 
 /**
@@ -72,7 +74,18 @@ fun AppScaffold(
                     NavigationBarItem(
                         selected = page == item,
                         onClick = { onNavigate(item) },
-                        icon = { Icon(item.icon, contentDescription = null) },
+                        icon = {
+                            if (item == AppPage.Log) {
+                                // 日志 tab 用 drawable（MD3 官网 `list` filled 路径，圆点用 Q 曲线），
+                                // 与库版 AutoMirrored.List 略有差异，保证观感与官网一致
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_shortcut_log),
+                                    contentDescription = null,
+                                )
+                            } else {
+                                Icon(item.icon, contentDescription = null)
+                            }
+                        },
                         label = { Text(stringResource(item.labelRes)) },
                         alwaysShowLabel = true,
                     )

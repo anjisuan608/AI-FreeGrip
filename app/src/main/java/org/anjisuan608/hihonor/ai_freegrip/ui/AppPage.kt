@@ -30,7 +30,9 @@ enum class AppPage(
     /** 模拟：演示模拟器 + 预期行为演示区。 */
     Simulator(R.string.nav_simulator, R.string.sim_page_title, Icons.Filled.Build),
 
-    /** 日志：应用内运行日志（查看 / 筛选 / 导出 / 清除）。 */
+    /** 日志：应用内运行日志（查看 / 筛选 / 导出 / 清除）。
+     *  用 drawable `ic_shortcut_log.xml`（MD3 官网 `list` filled 路径，圆点用 Q 曲线）
+     *  替代库版 `Icons.AutoMirrored.Filled.List`，保证观感与官网一致。 */
     Log(R.string.nav_log, R.string.log_page_title, Icons.AutoMirrored.Filled.List),
 
     /** 设置：深色模式/OLED/语言 + 关于入口。 */
