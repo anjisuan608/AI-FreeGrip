@@ -6,9 +6,11 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import org.anjisuan608.hihonor.ai_freegrip.R
 import org.anjisuan608.hihonor.ai_freegrip.grip.GripState
 
@@ -112,6 +114,23 @@ class LiveUpdateController(
             return
         }
         lastPublishedWasError = isError
+    }
+
+    /**
+     * 当前是否具备发布通知的权限（`POST_NOTIFICATIONS`）。
+     *
+     * Android 13+ 未授权时 `notify()` **不会抛异常**而是静默丢弃，所以必须主动查询，
+     * 否则「开关开着但一条通知都没发出去」这种问题完全无从察觉。
+     */
+    fun hasNotificationPermission(): Boolean {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            Log.w(TAG, "POST_NOTIFICATIONS not granted: live update will be dropped")
+        }
+        return granted
     }
 
     /** 取消实况通知（用户关闭开关、或设备不支持时调用）。 */

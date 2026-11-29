@@ -2,6 +2,7 @@ package org.anjisuan608.hihonor.ai_freegrip.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -9,7 +10,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import org.anjisuan608.hihonor.ai_freegrip.R
 
 /**
- * 底部导航三页面：主页（支持状态 + 演示）、模拟（模拟器 + 预期行为）、设置。
+ * 底部导航四页面：主页（支持状态 + 演示）、模拟（模拟器 + 预期行为）、
+ * 日志（应用内运行日志）、设置。
  *
  * 「关于」不再是 tab：它是设置页里的一个入口项，点开后作为设置的子页面
  * 展示（带返回），见 MainActivity 的 `showAbout` 状态。
@@ -27,6 +29,9 @@ enum class AppPage(
 
     /** 模拟：演示模拟器 + 预期行为演示区。 */
     Simulator(R.string.nav_simulator, R.string.sim_page_title, Icons.Filled.Build),
+
+    /** 日志：应用内运行日志（查看 / 筛选 / 导出 / 清除）。 */
+    Log(R.string.nav_log, R.string.log_page_title, Icons.AutoMirrored.Filled.List),
 
     /** 设置：深色模式/OLED/语言 + 关于入口。 */
     Settings(R.string.nav_settings, R.string.settings_title, Icons.Filled.Settings),

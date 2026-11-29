@@ -16,9 +16,10 @@
 ## 功能
 
 - **握持驱动布局**：5 种握姿映射为演示界面的操作区排布（居中 / 靠左 / 靠右 / 两端对称 / 保持默认），250ms 淡入淡出切换。
-- **三页面**：
+- **四页面**：
   - **主页**——设备支持状态卡片 +「商品详情 · 演示」自适应布局（只跟随真实握姿）；
   - **模拟**——分段按钮手动模拟 5 种握姿 +「商品详情 · 模拟」演示区（仅跟随模拟器，与主页解耦）；
+  - **日志**——应用内运行日志：行数上限可调（500/2k/5k/10k，记忆）、按 fatal/error/warn/info/debug 筛选、导出 `.log` 文件或复制到剪贴板、随时清空（内存态，重启即消失）；
   - **设置**——主题模式（跟随系统 / 浅色 / 深色下拉三选一）、OLED 纯黑模式、应用语言、关于入口。
 - **关于（合规披露）**：设置页入口打开，展示官方《SDK 合规使用说明》要求的 7 项披露字段、商标与免责声明、SDK 文档链接与开源信息。
 - **错误码可视化**：支持状态 0~4 分别给出引导文案（开关路径、权限路径）；状态 2/3 提供「尝试重新检测」，状态 4 提供「重新检测 / 重启应用」。
@@ -119,7 +120,9 @@ AI FreeGrip 为荣耀 MagicOS 设备能力，非荣耀设备上查询结果为�
 ```
 app/src/main/java/org/anjisuan608/hihonor/ai_freegrip/
   grip/          # 数据层：GripState / GripSupportStatus / SmartGripRepository（SDK 唯一出口）
-  ui/            # 主页 / 模拟 / 设置 / 关于 + 自适应布局 + 主题
+  log/           # 应用内日志：LogLevel / LogEntry / LogRepository（内存环形缓冲）/ LogExporter（SAF 导出+剪贴板）
+  notification/  # 实况通知：控制器 / 快照 / 接收器 / 前台服务 / 可用性判定
+  ui/            # 主页 / 模拟 / 日志 / 设置 / 关于 + 自适应布局 + 主题
   MainActivity.kt # 生命周期接线 + 导航 + 设置持久化
 app/src/main/res/
   mipmap-anydpi/     # 自适应启动器图标（background/foreground/monochrome 三层）

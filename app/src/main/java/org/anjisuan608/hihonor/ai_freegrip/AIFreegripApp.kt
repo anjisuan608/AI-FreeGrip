@@ -10,9 +10,12 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import org.anjisuan608.hihonor.ai_freegrip.grip.GripState
 import org.anjisuan608.hihonor.ai_freegrip.grip.GripSupportStatus
 import org.anjisuan608.hihonor.ai_freegrip.grip.SmartGripRepository
+import org.anjisuan608.hihonor.ai_freegrip.log.LogLevel
+import org.anjisuan608.hihonor.ai_freegrip.log.LogRepository
 import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateController
 import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateService
 import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateSnapshot
@@ -63,6 +66,9 @@ class AIFreegripApp : Application() {
      * 模拟器的 [setSimulatedGrip] 完全不参与，避免通知显示演示用的假状态。
      */
     private lateinit var liveUpdateController: LiveUpdateController
+
+    /** 应用内日志仓库（日志页数据源；内存态，重启消失）。 */
+    val logRepository: LogRepository by lazy { LogRepository.get(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -193,6 +199,8 @@ class AIFreegripApp : Application() {
         val ok = gripRepository.register { grip ->
             // 回调已在 repository 内切到主线程
             uiState = uiState.copy(grip = grip)
+            // INFO：传感器读取到的握持状态
+            logRepository.info(TAG_GRIP, "握持状态回调：$grip")
             // 实况通知只跟随真实握姿（模拟器不参与）
             publishLiveUpdate()
         }
@@ -201,6 +209,16 @@ class AIFreegripApp : Application() {
             // 注册失败按官方映射为「其他错误」（状态 4），展示对应引导
             support = if (ok) uiState.support else GripSupportStatus.OtherError,
         )
+        if (!ok) {
+            // SDK 报错：按错误码分级（4 → FATAL，其余错误码 → ERROR）
+            logRepository.log(
+                LogLevel.fromSupportCode(GripSupportStatus.OtherError.sdkValue),
+                TAG_GRIP,
+                "握持监听注册失败（官方错误码 ${GripSupportStatus.OtherError.sdkValue}）",
+            )
+        } else {
+            logRepository.info(TAG_GRIP, "握持监听注册成功")
+        }
         publishLiveUpdate()
     }
 
@@ -208,7 +226,23 @@ class AIFreegripApp : Application() {
     fun recheckSupport() {
         val status = gripRepository.querySupportState()
         uiState = uiState.copy(support = status, registered = false)
+        logSupportStatus(status, "重新检测支持状态")
         if (status.canRegister) registerIfPossible() else publishLiveUpdate()
+    }
+
+    /**
+     * 记录一次支持状态查询结果。
+     *
+     * 按官方错误码分级（[LogLevel.fromSupportCode]）：能力缺失记 ERROR，
+     * 其他错误记 FATAL，状态 0（支持）只记 INFO 免得刷屏。
+     */
+    private fun logSupportStatus(status: GripSupportStatus, reason: String) {
+        val level = LogLevel.fromSupportStatus(status)
+        if (level == LogLevel.INFO) {
+            logRepository.info(TAG_GRIP, "$reason：支持（错误码 0）")
+        } else {
+            logRepository.log(level, TAG_GRIP, "$reason：${status.name}（错误码 ${status.sdkValue}）")
+        }
     }
 
     /**
@@ -277,6 +311,14 @@ class AIFreegripApp : Application() {
             liveUpdateController.cancel()
             return
         }
+        // WARN：权限问题——实况通知开关已开，但系统未授予通知权限，
+        // 通知会被系统静默丢弃（Android 13+ 的 notify() 不抛异常）。
+        if (!liveUpdateController.hasNotificationPermission()) {
+            logRepository.warn(
+                TAG_LIVE,
+                "实况通知已开启，但未授予 POST_NOTIFICATIONS 权限，通知将被系统丢弃",
+            )
+        }
         liveUpdateController.publish(
             LiveUpdateSnapshot(grip = uiState.grip, support = uiState.support)
         )
@@ -285,6 +327,11 @@ class AIFreegripApp : Application() {
     /** 模拟器选项（null = 跟随真实传感器）；仅模拟页写入，模拟页演示区消费。 */
     fun setSimulatedGrip(grip: GripState?) {
         uiState = uiState.copy(simulatedGrip = grip)
+        // DEBUG：模拟器的操作（开发者关注的过程细节）
+        logRepository.debug(
+            TAG_SIM,
+            if (grip == null) "清除模拟，回到跟随真实传感器" else "模拟握持状态：$grip",
+        )
     }
 
     // ------------------------------------------------------------------
@@ -294,13 +341,13 @@ class AIFreegripApp : Application() {
     /** 深色模式三态：写内存状态（即时换肤）+ 落盘（重启保留）。 */
     fun applyDarkMode(mode: DarkMode) {
         darkMode = mode
-        prefs.edit().putString(KEY_DARK_MODE, mode.name).apply()
+        prefs.edit { putString(KEY_DARK_MODE, mode.name) }
     }
 
     /** OLED 纯黑开关：写内存状态 + 落盘，默认关。 */
     fun applyOledBlack(enabled: Boolean) {
         oledBlack = enabled
-        prefs.edit().putBoolean(KEY_OLED_BLACK, enabled).apply()
+        prefs.edit { putBoolean(KEY_OLED_BLACK, enabled) }
     }
 
     /**
@@ -311,7 +358,9 @@ class AIFreegripApp : Application() {
      */
     fun applyLiveUpdateEnabled(enabled: Boolean) {
         liveUpdateEnabled = enabled
-        prefs.edit().putBoolean(KEY_LIVE_UPDATE, enabled).apply()
+        prefs.edit { putBoolean(KEY_LIVE_UPDATE, enabled) }
+        // DEBUG：用户操作（开关切换）
+        logRepository.debug(TAG_LIVE, if (enabled) "开启实况通知" else "关闭实况通知")
         if (enabled) {
             publishLiveUpdate()
         } else {
@@ -369,6 +418,15 @@ class AIFreegripApp : Application() {
 
     private companion object {
         const val TAG = "AIFreegrip"
+
+        /** 日志标签：握持相关（传感器读取、SDK 错误码）。 */
+        const val TAG_GRIP = "Grip"
+
+        /** 日志标签：实况通知相关（权限、发布失败）。 */
+        const val TAG_LIVE = "LiveUpdate"
+
+        /** 日志标签：模拟器操作。 */
+        const val TAG_SIM = "Simulator"
 
         /** 偏好文件名与 key：仅存本机 UI 偏好，不含任何个人信息。 */
         const val PREFS_NAME = "app_settings"

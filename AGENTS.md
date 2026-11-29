@@ -180,8 +180,9 @@ ui/
   SimulatorScreen.kt      # 模拟页：演示模拟器 + 演示区「商品详情 · 模拟」（仅跟随模拟器，复用 AdaptedLayout）
   SettingsScreen.kt       # 设置页：主题模式下拉菜单三选一 + OLED 纯黑开关 + 应用语言入口 + 关于入口
   AboutScreen.kt          # 关于子页（设置内入口/深链打开）：合规 7 字段 + HONOR 链接；作者行→GitHub 主页，「仓库」行 value=GitHub→仓库 URL
+  LogScreen.kt            # 日志页：行数下拉 + 5 个级别筛选按钮 + 日志列表 + 导出/复制/清除
   theme/DarkMode.kt       # 深色三态枚举：System/Light/Dark（SharedPreferences 持久化，脏数据回退 System）
-MainActivity.kt           # 主活动：主体三页（AppPage 内存切换）+ launcher + Shortcuts meta-data + 深链 VIEW filter
+MainActivity.kt           # 主活动：主体四页（AppPage 内存切换）+ launcher + Shortcuts meta-data + 深链 VIEW filter
 AboutActivity.kt          # 关于独立子活动（exported，standard 压栈：从设置入口/深链打开，返回 关于→设置→主页）
 AIFreegripApp.kt          # Application：uiState/darkMode/oledBlack/repository/prefs 唯一状态源
 BaseAppActivity.kt        # Activity 基类：AppTheme 包裹 + onResume/onPause 桥接握持监听
@@ -313,6 +314,23 @@ androidx 内部统一走 extras 键 `android.requestPromotedOngoing`，36.0 / 36
 - **注册幂等**：`BaseAppActivity.onResume` 注册前判断当前支持状态为 0 且尚未注册，防止重复注册；`onPause` 解注册并置空 listener（每个前台界面各接一次，前台同时只有一个）。
 - **错误可视化**：状态 1/2/3/4 分别在 `GripStatusCard` 显示对应引导文案（含 2.3 表中的设置路径，状态 2 提供「智能辅助」与「荣耀 AI & YOYO」两条路径），状态 2、3 提供「尝试重新检测」按钮，状态 4 提供「重新检测 + 重启应用」按钮。
 - **不引入** Hilt/Room/Retrofit/导航库——演示程序 单主活动 + 独立关于子活动 + Compose（状态收敛在 `AIFreegripApp`）即可，避免过度设计。
+
+### 日志页（应用内日志）
+
+底栏第四个 tab（模拟与设置之间）。数据源 `log/LogRepository`：**内存环形缓冲，重启即消失**。
+
+| 项 | 规则 |
+|---|---|
+| 容量 | 500（默认）/ 2k / 5k / 10k，**记忆**（SharedPreferences `log_max_lines`） |
+| 筛选 | 5 个级别按钮（fatal/error/warn/info/debug）可点击切换显隐，**默认全显、不记忆** |
+| 级别来源 | debug=模拟器操作；info=传感器读取；error/fatal=按 SDK 错误码分级（`LogLevel.fromSupportCode`：4→FATAL，1/2/3→ERROR）；warn=**应用自身权限问题**（如实况通知已开但未授予 `POST_NOTIFICATIONS`） |
+| 导出 | SAF（`ACTION_CREATE_DOCUMENT`）选位置存 `.log`，**不需要任何存储权限** |
+| 复制 | 写系统剪贴板 |
+
+⚠️ 实现要点：
+- 条目用 Compose `SnapshotStateList`（增量刷新），**不要**每次全量 `toList()`——握持回调频繁，全量重建会拖慢界面；
+- 状态变更统一 post 到主线程（SDK 回调线程 / 广播线程都可能写日志）；
+- `POST_NOTIFICATIONS` 未授予时 `notify()` **不抛异常而是静默丢弃**，故权限告警必须**主动查权限**而非靠捕获异常。
 
 ---
 

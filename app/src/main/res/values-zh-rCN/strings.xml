@@ -142,4 +142,11 @@
     <string name="settings_live_update_unavailable">当前系统版本不支持实况通知，该功能已停用。</string>
     <string name="settings_live_update_blocked">系统未允许本应用发送通知，或已在系统设置中关闭实况通知。</string>
     <string name="settings_live_update_open_system_settings">前往系统设置开启实况通知</string>
+    <string name="nav_log">日志</string>
+    <string name="log_page_title">日志</string>
+    <string name="log_lines_label">显示行数</string>
+    <string name="log_empty">暂无日志记录</string>
+    <string name="log_export">导出</string>
+    <string name="log_copy">复制</string>
+    <string name="log_clear">清除</string>
 </resources>

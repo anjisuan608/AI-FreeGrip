@@ -23,12 +23,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import org.anjisuan608.hihonor.ai_freegrip.log.LogExporter
 import org.anjisuan608.hihonor.ai_freegrip.notification.LiveUpdateSupport
 import org.anjisuan608.hihonor.ai_freegrip.ui.AppPage
 import org.anjisuan608.hihonor.ai_freegrip.ui.AppScaffold
+import org.anjisuan608.hihonor.ai_freegrip.ui.LogScreen
 import org.anjisuan608.hihonor.ai_freegrip.ui.MainScreen
 import org.anjisuan608.hihonor.ai_freegrip.ui.SettingsScreen
 import org.anjisuan608.hihonor.ai_freegrip.ui.SimulatorScreen
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 主活动——承载主体三页（主页/模拟/设置）：`AppPage` 枚举 + `mutableStateOf`
@@ -48,6 +53,23 @@ class MainActivity : BaseAppActivity() {
 
     /** 当前 tab；默认主页。 */
     private var currentPage by mutableStateOf(AppPage.Home)
+
+    /** 待写入导出文件的日志内容（在用户选定保存位置后使用）。 */
+    private var pendingExportContent: String = ""
+
+    /**
+     * 日志导出 launcher（SAF）：用户选定位置后回调，把待导出的内容写进去。
+     */
+    private val logExportLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument(LogExporter.MIME_TYPE)
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ok = LogExporter.writeTo(this, uri, pendingExportContent)
+        app.logRepository.info(
+            "Log",
+            if (ok) "已导出日志到 $uri" else "导出日志失败：$uri",
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -134,6 +156,12 @@ class MainActivity : BaseAppActivity() {
                                 onSimulate = app::setSimulatedGrip,
                             )
 
+                            AppPage.Log -> LogScreen(
+                                repository = app.logRepository,
+                                onExport = { text -> exportLog(text) },
+                                onCopy = { text -> copyLog(text) },
+                            )
+
                             AppPage.Settings -> SettingsScreen(
                                 darkMode = app.darkMode,
                                 oledBlack = app.oledBlack,
@@ -169,6 +197,23 @@ class MainActivity : BaseAppActivity() {
         setIntent(intent)
         // 应用已在前台时点 shortcut：singleTask 实例走 onNewIntent 而非新建
         applyShortcutRoute(intent)
+    }
+
+    /**
+     * 导出日志为 `.log` 文件。
+     *
+     * 走系统文件选择器（SAF），用户自选保存位置——不需要任何存储权限。
+     */
+    private fun exportLog(text: String) {
+        val name = "aifreegrip-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.log"
+        logExportLauncher.launch(name)
+        pendingExportContent = text
+    }
+
+    /** 复制全部日志到系统剪贴板。 */
+    private fun copyLog(text: String) {
+        val ok = LogExporter.copyToClipboard(this, getString(R.string.log_page_title), text)
+        app.logRepository.info("Log", if (ok) "已复制全部日志到剪贴板" else "复制日志失败")
     }
 
     /**

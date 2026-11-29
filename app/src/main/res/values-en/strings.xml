@@ -141,4 +141,11 @@
     <string name="settings_live_update_unavailable">Live updates are not supported on this system version and stay disabled.</string>
     <string name="settings_live_update_blocked">The system does not allow this app to post notifications, or live updates are turned off in system settings.</string>
     <string name="settings_live_update_open_system_settings">Open system settings to enable live updates</string>
+    <string name="nav_log">Logs</string>
+    <string name="log_page_title">Logs</string>
+    <string name="log_lines_label">Lines</string>
+    <string name="log_empty">No log entries yet</string>
+    <string name="log_export">Export</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_clear">Clear</string>
 </resources>

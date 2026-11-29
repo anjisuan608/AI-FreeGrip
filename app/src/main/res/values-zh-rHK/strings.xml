@@ -141,4 +141,11 @@
     <string name="settings_live_update_unavailable">目前系統版本不支援即時通知，該功能已停用。</string>
     <string name="settings_live_update_blocked">系統未允許本應用程式傳送通知，或已在系統設定中關閉即時通知。</string>
     <string name="settings_live_update_open_system_settings">前往系統設定開啟即時通知</string>
+    <string name="nav_log">日誌</string>
+    <string name="log_page_title">日誌</string>
+    <string name="log_lines_label">顯示行數</string>
+    <string name="log_empty">暫無日誌記錄</string>
+    <string name="log_export">匯出</string>
+    <string name="log_copy">複製</string>
+    <string name="log_clear">清除</string>
 </resources>
